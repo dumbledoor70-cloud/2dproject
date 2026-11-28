@@ -408,13 +408,19 @@ class GameWindow:
                     self.canvas.create_text(x + 8, y + 8, text=label, anchor="nw",
                                              fill="#a3392f" if tile["effect"] == "전염병" else "#8e671f",
                                              font=("맑은 고딕", 10, "bold"))
-                if tile["garrison"]:
-                    self.canvas.create_image(x + cell - 24, y + cell - 28,
-                                             image=self.soldier_sprites[tile["owner"]], anchor="center")
+
                 for pid, player in game.players.items():
                     if player["position"] == (r, c):
                         self.canvas.create_image(x + cell/2, y + cell/2 + 2,
                                                  image=self.player_sprites[pid], anchor="center")
+        for r, row in enumerate(game.board):
+            for c, tile in enumerate(row):
+                if tile["garrison"]:
+                    x, y = margin + c * cell, margin + r * cell
+                    self.canvas.create_image(x + cell - 24, y + cell - 28,
+                                             image=self.soldier_sprites[tile["owner"]], anchor="center",
+                                             tags=("garrison",))
+        self.canvas.tag_raise("garrison")
         self.turn_label.config(text=f"차례 {game.turn} / {MAX_TURNS} · P{game.current_player}")
         self.status_label.config(text=game.last_message)
         for pid, player in game.players.items():

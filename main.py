@@ -244,8 +244,8 @@ class GameWindow:
             2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(6, 6),
         }
         self.soldier_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(5, 5),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(5, 5),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(6, 6),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(6, 6),
         }
         self.canvas = tk.Canvas(root, width=525, height=525, highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
@@ -409,18 +409,8 @@ class GameWindow:
                                              fill="#a3392f" if tile["effect"] == "전염병" else "#8e671f",
                                              font=("맑은 고딕", 10, "bold"))
                 if tile["garrison"]:
-                    team_color = {1: "#23a99b", 2: "#df725e"}.get(tile["owner"], "#65748a")
-                    self.canvas.create_rectangle(x + cell - 55, y + cell - 67,
-                                                 x + cell - 2, y + cell - 2,
-                                                 fill="#142033", outline=team_color, width=3)
-                    self.canvas.create_image(x + cell - 28, y + cell - 35,
+                    self.canvas.create_image(x + cell - 24, y + cell - 28,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center")
-                    badge_left, badge_top = x + cell - 27, y + cell - 19
-                    self.canvas.create_rectangle(badge_left, badge_top, x + cell - 2, y + cell - 2,
-                                                 fill=team_color, outline="#fff1cf", width=1)
-                    self.canvas.create_text((badge_left + x + cell - 2) / 2, (badge_top + y + cell - 2) / 2,
-                                             text=str(tile["garrison"] // 100), fill="white",
-                                             font=("맑은 고딕", 10, "bold"))
                 for pid, player in game.players.items():
                     if player["position"] == (r, c):
                         self.canvas.create_image(x + cell/2, y + cell/2 + 2,

@@ -70,8 +70,10 @@ class UnRonCheonHa:
         tile = self.board[position[0]][position[1]]
         tile["garrison"] += amount
         player["troops"] -= amount
-        self.last_deployment = {"player_id": player_id, "origin": player["position"],
-                               "destination": position, "steps": max(1, abs(position[0] - player["position"][0]) + abs(position[1] - player["position"][1]))}
+        origin = (0, 0) if player_id == 1 else (BOARD_SIZE - 1, BOARD_SIZE - 1)
+        steps = max(1, abs(position[0] - origin[0]) + abs(position[1] - origin[1]))
+        self.last_deployment = {"player_id": player_id, "origin": origin,
+                               "destination": position, "steps": steps}
         return f"({position[0] + 1}, {position[1] + 1}) 영토에 병력 {amount}명을 배치했습니다."
 
     def display(self):

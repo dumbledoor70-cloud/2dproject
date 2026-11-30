@@ -249,8 +249,8 @@ class GameWindow:
             2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(6, 6),
         }
         self.soldier_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(6, 6),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(6, 6),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
         }
         self.canvas = tk.Canvas(root, width=525, height=525, highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
@@ -478,7 +478,7 @@ class GameWindow:
             for c, tile in enumerate(row):
                 if tile["garrison"]:
                     x, y = margin + c * cell, margin + r * cell
-                    self.canvas.create_image(x + cell - 24, y + cell - 28,
+                    self.canvas.create_image(x + cell/2, y + cell/2,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",
                                              tags=("garrison",))
         self.canvas.tag_raise("garrison")

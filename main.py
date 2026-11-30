@@ -19,6 +19,7 @@ class UnRonCheonHa:
         self.current_player = 1
         self.winner = None
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
+        self.last_move = None
         self.players = {
             1: {"position": (0, 0), "troops": 800, "skip": False, "forts": 0},
             2: {"position": (6, 6), "troops": 800, "skip": False, "forts": 0},
@@ -155,6 +156,8 @@ class UnRonCheonHa:
         if forts >= 2:
             self.winner = player_id
             result += f" 거점 2곳을 확보해 플레이어 {player_id} 승리!"
+        self.last_move = {"player_id": player_id, "origin": (r, c), "destination": destination,
+                           "dice": dice, "march": march}
         return result
 
     def advance_turn(self):
@@ -238,6 +241,8 @@ class GameWindow:
         self.deploy_amount = tk.IntVar(value=100)
         self.selected_tile = None
         self.deployment_locked = False
+        self.animation_running = False
+        self.animation_after_id = None
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
         self.player_sprites = {
             1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(6, 6),
@@ -289,12 +294,15 @@ class GameWindow:
         self.move_button.pack(fill="x", pady=(16, 10))
         tk.Label(panel, text="칸 안내\n◆ 본성   ★ 거점\n안 안개   + 보급   전 전염병",
                  justify="left", font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w")
-        tk.Button(panel, text="새 게임", command=self.new_game, font=("맑은 고딕", 10, "bold"),
-                  bg="#344963", fg="white", relief="flat", pady=6).pack(fill="x", pady=(15, 0))
+        self.new_game_button = tk.Button(panel, text="새 게임", command=self.new_game, font=("맑은 고딕", 10, "bold"),
+                                            bg="#344963", fg="white", relief="flat", pady=6)
+        self.new_game_button.pack(fill="x", pady=(15, 0))
         self.render()
 
     def on_move(self):
-        """이동 버튼을 처리하고 차례를 진행한다."""
+        """이동 버튼을 처리하고 병사 이동 애니메이션 후 차례를 넘긴다."""
+        if self.animation_running:
+            return
         game = self.game
         player = game.players[game.current_player]
         if not player["skip"] and not self.deployment_locked:
@@ -304,28 +312,77 @@ class GameWindow:
         if player["skip"]:
             player["skip"] = False
             game.last_message = "안개 때문에 이번 차례는 쉽니다."
-            game.advance_turn()
-        elif player["troops"] < 100:
+            self.complete_turn()
+            return
+        if player["troops"] < 100:
             game.last_message = "출정 병력이 100명 미만이라 이번 차례를 넘깁니다."
-            game.advance_turn()
-        else:
-            try:
-                march = int(self.march.get())
-            except (ValueError, tk.TclError):
-                game.last_message = "출정 병력을 100명 단위로 입력하세요."
-                self.render()
-                return
-            result = game.move(self.direction.get(), march)
-            if result.startswith(("방향은", "출정 병력은")):
-                game.last_message = result
-                self.render()
-                return
+            self.complete_turn()
+            return
+        try:
+            march = int(self.march.get())
+        except (ValueError, tk.TclError):
+            game.last_message = "출정 병력을 100명 단위로 입력하세요."
+            self.render()
+            return
+        result = game.move(self.direction.get(), march)
+        if result.startswith(("방향은", "출정 병력은")):
             game.last_message = result
-            previous_player = game.current_player
-            game.advance_turn()
-            if game.current_player != previous_player:
-                self.deployment_locked = False
-                self.selected_tile = None
+            self.render()
+            return
+        game.last_message = result
+        movement = game.last_move
+        if movement and movement["march"] > 0:
+            self.animation_running = True
+            self.render()
+            self.animate_soldier(movement, self.complete_turn)
+            return
+        self.complete_turn()
+
+    def animate_soldier(self, movement, on_complete):
+        """주사위 이동 경로를 따라 병사 스프라이트를 움직인다."""
+        cell, margin = 72.15, 10.5
+        origin_row, origin_column = movement["origin"]
+        target_row, target_column = movement["destination"]
+        start_x = margin + origin_column * cell + cell / 2
+        start_y = margin + origin_row * cell + cell / 2
+        end_x = margin + target_column * cell + cell / 2
+        end_y = margin + target_row * cell + cell / 2
+        soldier_id = self.canvas.create_image(start_x, start_y,
+                                              image=self.soldier_sprites[movement["player_id"]],
+                                              anchor="center", tags=("moving_soldier",))
+        self.canvas.tag_raise(soldier_id)
+        frame_count = max(12, movement["dice"] * 6)
+        frame_delay = 30
+        frame = 0
+
+        def advance_frame():
+            nonlocal frame
+            if not self.root.winfo_exists():
+                return
+            progress = min(frame / frame_count, 1.0)
+            eased = progress * progress * (3 - 2 * progress)
+            x = start_x + (end_x - start_x) * eased
+            y = start_y + (end_y - start_y) * eased
+            self.canvas.coords(soldier_id, x, y)
+            if frame < frame_count:
+                frame += 1
+                self.animation_after_id = self.root.after(frame_delay, advance_frame)
+                return
+            self.canvas.delete(soldier_id)
+            self.animation_after_id = None
+            on_complete()
+
+        advance_frame()
+
+    def complete_turn(self):
+        """이동 애니메이션이 끝나면 차례를 넘기고 화면을 갱신한다."""
+        game = self.game
+        previous_player = game.current_player
+        game.advance_turn()
+        if game.current_player != previous_player:
+            self.deployment_locked = False
+            self.selected_tile = None
+        self.animation_running = False
         self.render()
         if game.winner is not None:
             self.move_button.config(state="disabled")
@@ -335,7 +392,7 @@ class GameWindow:
 
     def on_board_click(self, event):
         """방향을 고르기 전 병력 배치 대상 영토를 선택한다."""
-        if self.deployment_locked:
+        if self.deployment_locked or self.animation_running:
             return
         margin, cell = 10.5, 72.15
         if event.x < margin or event.y < margin:
@@ -355,7 +412,7 @@ class GameWindow:
 
     def on_deploy(self):
         """선택한 영토로 현재 병력 일부를 옮긴다."""
-        if self.deployment_locked:
+        if self.deployment_locked or self.animation_running:
             return
         try:
             amount = int(self.deploy_amount.get())
@@ -369,7 +426,7 @@ class GameWindow:
     def finish_deployment(self):
         """이번 차례의 병력 배치를 마치고 이동 방향을 고를 수 있게 한다."""
         player = self.game.players[self.game.current_player]
-        if player["skip"]:
+        if player["skip"] or self.animation_running:
             return
         self.deployment_locked = True
         self.game.last_message = "병력 배치를 마쳤습니다. 이동 방향을 선택하세요."
@@ -377,6 +434,10 @@ class GameWindow:
 
     def new_game(self):
         """새 보드와 초기 병력으로 대전을 다시 시작한다."""
+        if self.animation_after_id is not None:
+            self.root.after_cancel(self.animation_after_id)
+            self.animation_after_id = None
+        self.animation_running = False
         self.game = UnRonCheonHa()
         self.direction.set("동")
         self.march.set(0)
@@ -429,15 +490,16 @@ class GameWindow:
                                    fg="#72d4c5" if pid == 1 else "#ff9b88")
         player = game.players[game.current_player]
         maximum = player["troops"] // 100 * 100
-        self.march_spin.config(to=maximum, state="normal" if self.deployment_locked else "disabled")
+        self.march_spin.config(to=maximum, state="normal" if self.deployment_locked and not self.animation_running else "disabled")
         if self.march.get() > maximum:
             self.march.set(maximum)
-        self.deploy_spin.config(to=max(100, maximum), state="normal" if not self.deployment_locked and maximum >= 100 and not player["skip"] else "disabled")
-        self.deploy_button.config(state="normal" if not self.deployment_locked and maximum >= 100 and not player["skip"] else "disabled")
-        self.finish_deployment_button.config(state="normal" if not self.deployment_locked and not player["skip"] else "disabled")
+        self.deploy_spin.config(to=max(100, maximum), state="normal" if not self.deployment_locked and not self.animation_running and maximum >= 100 and not player["skip"] else "disabled")
+        self.deploy_button.config(state="normal" if not self.deployment_locked and not self.animation_running and maximum >= 100 and not player["skip"] else "disabled")
+        self.finish_deployment_button.config(state="normal" if not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         for button in self.direction_buttons:
-            button.config(state="normal" if self.deployment_locked else "disabled")
-        self.move_button.config(state="normal" if self.deployment_locked or player["skip"] else "disabled")
+            button.config(state="normal" if self.deployment_locked and not self.animation_running else "disabled")
+        self.move_button.config(state="normal" if (self.deployment_locked or player["skip"]) and not self.animation_running else "disabled")
+        self.new_game_button.config(state="disabled" if self.animation_running else "normal")
         self.deploy_hint.config(text=(f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 자신의 영토"
                                      if self.selected_tile else "보드에서 자신의 영토를 클릭하세요."))
 

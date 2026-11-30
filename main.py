@@ -19,7 +19,6 @@ class UnRonCheonHa:
         self.current_player = 1
         self.winner = None
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
-        self.last_move = None
         self.players = {
             1: {"position": (0, 0), "troops": 800, "skip": False, "forts": 0},
             2: {"position": (6, 6), "troops": 800, "skip": False, "forts": 0},
@@ -57,6 +56,7 @@ class UnRonCheonHa:
         """현재 병력을 보유한 영토에 주둔 병력으로 옮긴다."""
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
+        self.last_deployment = None
         player_id = self.current_player
         player = self.players[player_id]
         if not (isinstance(position, tuple) and len(position) == 2
@@ -70,6 +70,8 @@ class UnRonCheonHa:
         tile = self.board[position[0]][position[1]]
         tile["garrison"] += amount
         player["troops"] -= amount
+        self.last_deployment = {"player_id": player_id, "origin": player["position"],
+                               "destination": position, "steps": max(1, abs(position[0] - player["position"][0]) + abs(position[1] - player["position"][1]))}
         return f"({position[0] + 1}, {position[1] + 1}) 영토에 병력 {amount}명을 배치했습니다."
 
     def display(self):
@@ -94,6 +96,7 @@ class UnRonCheonHa:
         """병력을 정한 뒤 주사위를 굴려 이동하고 도착 칸을 처리한다."""
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
+        self.last_deployment = None
         player_id = self.current_player
         player = self.players[player_id]
         if direction not in ("북", "남", "동", "서"):
@@ -156,8 +159,6 @@ class UnRonCheonHa:
         if forts >= 2:
             self.winner = player_id
             result += f" 거점 2곳을 확보해 플레이어 {player_id} 승리!"
-        self.last_move = {"player_id": player_id, "origin": (r, c), "destination": destination,
-                           "dice": dice, "march": march}
         return result
 
     def advance_turn(self):
@@ -243,6 +244,7 @@ class GameWindow:
         self.deployment_locked = False
         self.animation_running = False
         self.animation_after_id = None
+        self.hidden_garrison = None
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
         self.player_sprites = {
             1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(6, 6),
@@ -330,16 +332,10 @@ class GameWindow:
             self.render()
             return
         game.last_message = result
-        movement = game.last_move
-        if movement and movement["march"] > 0:
-            self.animation_running = True
-            self.render()
-            self.animate_soldier(movement, self.complete_turn)
-            return
         self.complete_turn()
 
     def animate_soldier(self, movement, on_complete):
-        """주사위 이동 경로를 따라 병사 스프라이트를 움직인다."""
+        """병력 배치 경로를 따라 병사 스프라이트를 움직인다."""
         cell, margin = 72.15, 10.5
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]
@@ -351,7 +347,7 @@ class GameWindow:
                                               image=self.soldier_sprites[movement["player_id"]],
                                               anchor="center", tags=("moving_soldier",))
         self.canvas.tag_raise(soldier_id)
-        frame_count = max(12, movement["dice"] * 6)
+        frame_count = max(12, movement["steps"] * 6)
         frame_delay = 30
         frame = 0
 
@@ -374,8 +370,13 @@ class GameWindow:
 
         advance_frame()
 
+    def finish_deployment_animation(self):
+        """병사가 선택한 영토에 도착한 뒤 주둔 병사를 표시한다."""
+        self.animation_running = False
+        self.hidden_garrison = None
+        self.render()
     def complete_turn(self):
-        """이동 애니메이션이 끝나면 차례를 넘기고 화면을 갱신한다."""
+        """이동이 끝나면 차례를 넘기고 화면을 갱신한다."""
         game = self.game
         previous_player = game.current_player
         game.advance_turn()
@@ -421,6 +422,13 @@ class GameWindow:
             self.render()
             return
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
+        deployment = self.game.last_deployment
+        if deployment and deployment["origin"] != deployment["destination"]:
+            self.animation_running = True
+            self.hidden_garrison = deployment["destination"]
+            self.render()
+            self.animate_soldier(deployment, self.finish_deployment_animation)
+            return
         self.render()
 
     def finish_deployment(self):
@@ -438,6 +446,7 @@ class GameWindow:
             self.root.after_cancel(self.animation_after_id)
             self.animation_after_id = None
         self.animation_running = False
+        self.hidden_garrison = None
         self.game = UnRonCheonHa()
         self.direction.set("동")
         self.march.set(0)
@@ -476,7 +485,7 @@ class GameWindow:
                                                  image=self.player_sprites[pid], anchor="center")
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
-                if tile["garrison"]:
+                if tile["garrison"] and self.hidden_garrison != (r, c):
                     x, y = margin + c * cell, margin + r * cell
                     self.canvas.create_image(x + cell/2, y + cell/2,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",

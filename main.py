@@ -343,6 +343,9 @@ class GameWindow:
         start_y = margin + origin_row * cell + cell / 2
         end_x = margin + target_column * cell + cell / 2
         end_y = margin + target_row * cell + cell / 2
+        if movement["origin"] == movement["destination"]:
+            start_x -= cell * 0.24
+            start_y -= cell * 0.18
         soldier_id = self.canvas.create_image(start_x, start_y,
                                               image=self.soldier_sprites[movement["player_id"]],
                                               anchor="center", tags=("moving_soldier",))
@@ -423,7 +426,7 @@ class GameWindow:
             return
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
         deployment = self.game.last_deployment
-        if deployment and deployment["origin"] != deployment["destination"]:
+        if deployment:
             self.animation_running = True
             self.hidden_garrison = deployment["destination"]
             self.render()

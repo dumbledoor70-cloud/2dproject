@@ -318,10 +318,6 @@ class GameWindow:
             game.last_message = "안개 때문에 이번 차례는 쉽니다."
             self.complete_turn()
             return
-        if player["troops"] < 100:
-            game.last_message = "출정 병력이 100명 미만이라 이번 차례를 넘깁니다."
-            self.complete_turn()
-            return
         try:
             march = int(self.march.get())
         except (ValueError, tk.TclError):

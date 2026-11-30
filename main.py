@@ -341,17 +341,18 @@ class GameWindow:
         target_row, target_column = movement["destination"]
         start_x = margin + origin_column * cell + cell / 2
         start_y = margin + origin_row * cell + cell / 2
-        end_x = margin + target_column * cell + cell / 2
-        end_y = margin + target_row * cell + cell / 2
+        end_x = margin + target_column * cell + cell - 30
+        end_y = margin + target_row * cell + cell - 34
         if movement["origin"] == movement["destination"]:
-            start_x -= cell * 0.24
-            start_y -= cell * 0.18
+            start_x -= cell * 0.25
+            start_y += cell * 0.2
         soldier_id = self.canvas.create_image(start_x, start_y,
                                               image=self.soldier_sprites[movement["player_id"]],
                                               anchor="center", tags=("moving_soldier",))
         self.canvas.tag_raise(soldier_id)
-        frame_count = max(12, movement["steps"] * 6)
-        frame_delay = 30
+        self.canvas.update_idletasks()
+        frame_count = max(18, movement["steps"] * 10)
+        frame_delay = 40
         frame = 0
 
         def advance_frame():
@@ -490,7 +491,7 @@ class GameWindow:
             for c, tile in enumerate(row):
                 if tile["garrison"] and self.hidden_garrison != (r, c):
                     x, y = margin + c * cell, margin + r * cell
-                    self.canvas.create_image(x + cell/2, y + cell/2,
+                    self.canvas.create_image(x + cell - 30, y + cell - 34,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",
                                              tags=("garrison",))
         self.canvas.tag_raise("garrison")

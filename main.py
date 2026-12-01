@@ -2,6 +2,7 @@
 import random
 import sys
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 
 
@@ -301,6 +302,28 @@ class GameWindow:
         self.new_game_button = tk.Button(panel, text="새 게임", command=self.new_game, font=("맑은 고딕", 10, "bold"),
                                             bg="#344963", fg="white", relief="flat", pady=6)
         self.new_game_button.pack(fill="x", pady=(15, 0))
+        garrison_panel = tk.Frame(root, bg="#202e43", padx=14, pady=16)
+        garrison_panel.grid(row=0, column=2, sticky="n", padx=(0, 18), pady=18)
+        tk.Label(garrison_panel, text="영토별 주둔 병력", font=("맑은 고딕", 14, "bold"),
+                 bg="#202e43", fg="#f5d58a").pack(anchor="w")
+        tk.Label(garrison_panel, text="각 진영이 보유한 영토와 배치 병력",
+                 font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", pady=(3, 8))
+        garrison_table = tk.Frame(garrison_panel, bg="#202e43")
+        garrison_table.pack(fill="both", expand=True)
+        self.garrison_tree = ttk.Treeview(garrison_table, columns=("territory", "troops"),
+                                          show="tree headings", height=22)
+        self.garrison_tree.heading("#0", text="진영")
+        self.garrison_tree.heading("territory", text="영토")
+        self.garrison_tree.heading("troops", text="병사 수")
+        self.garrison_tree.column("#0", width=55, minwidth=45, stretch=False, anchor="center")
+        self.garrison_tree.column("territory", width=170, minwidth=140, stretch=True)
+        self.garrison_tree.column("troops", width=80, minwidth=70, stretch=False, anchor="e")
+        garrison_scroll = ttk.Scrollbar(garrison_table, orient="vertical", command=self.garrison_tree.yview)
+        self.garrison_tree.configure(yscrollcommand=garrison_scroll.set)
+        self.garrison_tree.pack(side="left", fill="both", expand=True)
+        garrison_scroll.pack(side="right", fill="y")
+        self.garrison_tree.tag_configure("player1", foreground="#147d73")
+        self.garrison_tree.tag_configure("player2", foreground="#b74e43")
         self.render()
 
     def on_move(self):
@@ -392,6 +415,7 @@ class GameWindow:
             winner = "무승부" if game.winner == 0 else f"플레이어 {game.winner} 승리"
             game.last_message += f"\n{winner}!"
             self.status_label.config(text=game.last_message)
+        self.update_garrison_list()
 
     def on_board_click(self, event):
         """방향을 고르기 전 병력 배치 대상 영토를 선택한다."""
@@ -458,6 +482,21 @@ class GameWindow:
         self.move_button.config(state="normal")
         self.render()
 
+    def update_garrison_list(self):
+        """진영별 소유 영토와 영토마다 배치된 병력을 목록에 갱신한다."""
+        for item in self.garrison_tree.get_children():
+            self.garrison_tree.delete(item)
+        kind_names = {"base": "영지", "fort": "거점", "land": "일반 영토"}
+        for player_id in (1, 2):
+            for row_index, row in enumerate(self.game.board):
+                for column_index, tile in enumerate(row):
+                    if tile["owner"] != player_id:
+                        continue
+                    territory = f"{row_index + 1}행 {column_index + 1}열 · {kind_names[tile['kind']]}"
+                    self.garrison_tree.insert("", "end", text=f"P{player_id}",
+                                              values=(territory, f"{tile['garrison']:,}명"),
+                                              tags=(f"player{player_id}",))
+
     def render(self):
         """보드 이미지 위에 영토, 특수 칸, 장수를 그린다."""
         game = self.game
@@ -495,6 +534,7 @@ class GameWindow:
         self.canvas.tag_raise("garrison")
         self.turn_label.config(text=f"차례 {game.turn} / {MAX_TURNS} · P{game.current_player}")
         self.status_label.config(text=game.last_message)
+        self.update_garrison_list()
         for pid, player in game.players.items():
             lands, forts = game.territory_count(pid)
             self.stats[pid].config(text=f"플레이어 {pid}   병력 {player['troops']:,}명\n영토 {lands}곳 · 거점 {forts}/3 · 수입 +{sum(100 for row in game.board for t in row if t['owner']==pid and t['kind'] in ('base','fort'))}명",

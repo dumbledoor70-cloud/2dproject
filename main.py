@@ -896,6 +896,8 @@ class GameWindow:
             else:
                 self.garrison_tree.insert("", "end", iid=item_id, text=owner_label, values=values,
                                           tags=(f"player{item_id.split('-')[1]}",))
+        for index, item_id in enumerate(items):
+            self.garrison_tree.move(item_id, "", index)
 
     def render(self):
         """보드 이미지 위에 영토, 특수 칸, 장수를 그린다."""

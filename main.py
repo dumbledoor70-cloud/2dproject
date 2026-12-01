@@ -312,6 +312,7 @@ class GameWindow:
         self.animations_enabled = True
         self.animation_setting_var = tk.BooleanVar(value=True)
         self.animated_player_movement = None
+        self.dice_animation_rng = random.Random()
         self.animation_after_id = None
         self.hidden_garrison = None
         self.dice_value = None
@@ -515,7 +516,7 @@ class GameWindow:
         self.render()
 
     def on_move(self):
-        """이동 버튼을 처리하고 병사 이동 애니메이션 후 차례를 넘긴다."""
+        """주사위를 굴린 뒤 플레이어와 동행 병력을 이동시킨다."""
         if self.animation_running:
             return
         game = self.game
@@ -535,17 +536,42 @@ class GameWindow:
             game.last_message = "출정 병력을 100명 단위로 입력하세요."
             self.render()
             return
-        result = game.move(self.direction.get(), march)
-        if result.startswith(("방향은", "출정 병력은")):
-            game.last_message = result
+        direction = self.direction.get()
+        if direction not in ("북", "남", "동", "서"):
+            game.last_message = "방향은 북, 남, 동, 서 중에서 골라야 합니다."
             self.render()
             return
-        game.last_message = result
-        movement = game.last_player_movement
-        if movement:
-            self.animation_running = True
-            self.animated_player_movement = movement
+        if march < 0 or march % 100 or march > player["troops"]:
+            game.last_message = "출정 병력은 보유 병력 안에서 0명부터 100명 단위로 정하세요."
             self.render()
+            return
+        self.animation_running = True
+        self.dice_value = None
+        game.last_message = "주사위를 굴립니다..."
+        self.render()
+        self.animate_dice_roll(lambda: self.resolve_dice_move(direction, march))
+
+    def resolve_dice_move(self, direction, march):
+        """주사위 애니메이션 뒤 실제 눈을 굴려 이동 결과를 계산한다."""
+        result = self.game.move(direction, march)
+        self.game.last_message = result
+        movement = self.game.last_player_movement
+        self.animated_player_movement = movement
+        self.dice_value = self.game.last_dice_roll
+        if self.dice_value is None:
+            self.animation_running = False
+            self.render()
+            return
+        self.render()
+        self.animation_after_id = self.root.after(
+            550, lambda: self.finish_dice_display(movement))
+
+    def finish_dice_display(self, movement):
+        """주사위 결과를 잠시 보여 준 뒤 이동 애니메이션을 시작한다."""
+        self.animation_after_id = None
+        self.dice_value = None
+        self.render()
+        if movement:
             self.animate_player(movement, lambda: self.finish_player_movement(movement))
             return
         self.complete_turn()
@@ -690,7 +716,7 @@ class GameWindow:
             nonlocal frame
             if not self.root.winfo_exists():
                 return
-            face = random.randint(1, 6)
+            face = self.dice_animation_rng.randint(1, 6)
             bounce = abs(math.sin(frame / frame_count * math.pi * 4)) * 14
             self.draw_dice_face(face, bounce)
             if frame < frame_count:
@@ -952,6 +978,7 @@ class GameWindow:
         self.animation_running = False
         self.hidden_garrison = None
         self.animated_player_movement = None
+        self.dice_value = None
         self.game = UnRonCheonHa()
         self.direction.set("동")
         self.march.set(0)

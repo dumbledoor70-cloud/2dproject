@@ -350,6 +350,7 @@ class GameWindow:
             1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
         }
+        self.board_tile_sprites = self.load_board_tile_sprites()
         (self.player_walk_sprites, self.soldier_walk_sprites) = self.load_walk_cycle_frames()
         self.canvas = tk.Canvas(self.game_frame, width=525, height=525 + self.board_top,
                                 highlightthickness=0)
@@ -485,6 +486,24 @@ class GameWindow:
         elif command == "finish_deployment":
             self.finish_deployment()
         return "break"
+
+    def load_board_tile_sprites(self):
+        """보드 칸에 쓸 영지·거점·기믹 스프라이트 시트의 첫 프레임을 읽는다."""
+        files = {
+            "base": ("영지.png", 5),
+            "fort": ("거점.png", 5),
+            "보급": ("보급.png", 11),
+            "전염병": ("전염병.png", 11),
+            "안개": ("안개.png", 11),
+        }
+        sprites = {}
+        for name, (filename, scale) in files.items():
+            sheet = tk.PhotoImage(file=str(Path(__file__).with_name(filename)))
+            frame = tk.PhotoImage(width=256, height=256)
+            self.root.tk.call(
+                str(frame), "copy", str(sheet), "-from", 0, 0, 256, 256, "-to", 0, 0)
+            sprites[name] = frame.subsample(scale, scale)
+        return sprites
 
     def load_walk_cycle_frames(self):
         """걷기 스프라이트 시트에서 플레이어와 병사 프레임을 나눈다."""
@@ -1246,7 +1265,7 @@ class GameWindow:
         self.canvas.delete("all")
         self.canvas.create_image(0, self.board_top, image=self.board_image, anchor="nw")
         cell, margin = 72.15, 10.5
-        effect_labels = {"안개": "安", "보급": "+", "전염병": "疫"}
+        tile_sprite_keys = {"base": "base", "fort": "fort"}
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
                 x, y = margin + c * cell, self.board_top + margin + r * cell
@@ -1257,11 +1276,17 @@ class GameWindow:
                 if tile["owner"]:
                     self.canvas.create_rectangle(x + 4, y + 4, x + cell - 4, y + cell - 4,
                                                  fill=color, stipple="gray25", outline=color, width=2)
-                label = effect_labels.get(tile["effect"], {"land": "", "base": "◆", "fort": "★"}[tile["kind"]])
-                if label:
-                    self.canvas.create_text(x + 8, y + 8, text=label, anchor="nw",
-                                             fill="#a3392f" if tile["effect"] == "전염병" else "#8e671f",
-                                             font=("맑은 고딕", 10, "bold"))
+                tile_sprite = tile_sprite_keys.get(tile["kind"])
+                if tile_sprite:
+                    self.canvas.create_image(
+                        x + cell / 2, y + cell / 2,
+                        image=self.board_tile_sprites[tile_sprite],
+                        anchor="center", tags=("tile_decoration",))
+                effect_sprite = self.board_tile_sprites.get(tile["effect"])
+                if effect_sprite:
+                    self.canvas.create_image(
+                        x + 4, y + 4, image=effect_sprite,
+                        anchor="nw", tags=("tile_decoration",))
 
                 for pid, player in game.players.items():
                     if player["position"] == (r, c):
@@ -1270,7 +1295,8 @@ class GameWindow:
                                 and movement["destination"] == (r, c)):
                             continue
                         self.canvas.create_image(x + cell/2, y + cell/2 + 2,
-                                                 image=self.player_sprites[pid], anchor="center")
+                                                 image=self.player_sprites[pid], anchor="center",
+                                                 tags=("player",))
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
                 if tile["garrison"] > 0 and (self.hidden_garrison is None or (r, c) not in self.hidden_garrison):

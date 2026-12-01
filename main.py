@@ -354,6 +354,8 @@ class GameWindow:
         self.animation_setting_var = tk.BooleanVar(value=True)
         self.animated_player_movement = None
         self.animation_after_id = None
+        self.board_popup_message = None
+        self.board_popup_after_id = None
         self.hidden_garrison = None
         self.dice_value = None
         self.dice_frames = self.load_dice_frames()
@@ -1001,6 +1003,42 @@ class GameWindow:
             game.last_message += f"\n{winner}!"
             self.status_label.config(text=game.last_message)
         self.update_garrison_list()
+        board_events = game.last_board_events
+        game.last_board_events = []
+        if board_events:
+            self.show_board_popup(board_events)
+
+    def show_board_popup(self, events):
+        """보드 상호작용 문구를 중앙에 크게 잠시 표시한다."""
+        self.board_popup_message = "\n".join(events)
+        if self.board_popup_after_id is not None:
+            self.root.after_cancel(self.board_popup_after_id)
+        self.draw_board_popup()
+        self.board_popup_after_id = self.root.after(1800, self.clear_board_popup)
+
+    def draw_board_popup(self):
+        """궁서체 상호작용 문구를 보드 중앙의 강조 패널에 그린다."""
+        if not self.board_popup_message:
+            return
+        self.canvas.delete("board_popup")
+        center_x = 262.5
+        center_y = self.board_top + 262.5
+        line_count = self.board_popup_message.count("\n") + 1
+        half_height = 34 + (line_count - 1) * 20
+        self.canvas.create_rectangle(
+            28, center_y - half_height, 497, center_y + half_height,
+            fill="#17253a", outline="#f5d58a", width=3, tags=("board_popup",))
+        self.canvas.create_text(
+            center_x, center_y, text=self.board_popup_message,
+            font=(GAMEPLAY_FONT, 26, "bold"), fill="#fff0c2",
+            justify="center", width=450, tags=("board_popup",))
+
+    def clear_board_popup(self):
+        """표시 시간이 지난 상호작용 문구를 보드에서 지운다."""
+        self.board_popup_after_id = None
+        self.board_popup_message = None
+        if self.root.winfo_exists():
+            self.canvas.delete("board_popup")
 
     def on_board_click(self, event):
         """방향을 고르기 전 병력 배치 대상 영토를 선택한다."""
@@ -1371,6 +1409,8 @@ class GameWindow:
             hint = (f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 이번 턴 {self.deployments_this_turn}회 배치 · 추가 배치 가능"
                     if self.selected_tile else "자신의 영토를 클릭하세요. 배치 완료 전까지 여러 번 배치할 수 있습니다.")
         self.deploy_hint.config(text=hint)
+        if self.board_popup_message:
+            self.draw_board_popup()
 
 
 def main():

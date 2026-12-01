@@ -75,7 +75,8 @@ class UnRonCheonHa:
         origin = (0, 0) if player_id == 1 else (BOARD_SIZE - 1, BOARD_SIZE - 1)
         steps = max(1, abs(position[0] - origin[0]) + abs(position[1] - origin[1]))
         self.last_deployment = {"player_id": player_id, "origin": origin,
-                               "destination": position, "steps": steps}
+                               "destination": position, "steps": steps,
+                               "motion": "territory"}
         return f"({position[0] + 1}, {position[1] + 1}) 영토에 병력 {amount}명을 배치했습니다."
 
     def display(self):
@@ -170,6 +171,7 @@ class UnRonCheonHa:
             "destination": destination,
             "steps": abs(destination[0] - r) + abs(destination[1] - c),
             "march": march,
+            "motion": "player",
         }
         return result
 
@@ -380,8 +382,12 @@ class GameWindow:
         target_row, target_column = movement["destination"]
         start_x = margin + origin_column * cell + cell / 2
         start_y = margin + origin_row * cell + cell / 2
-        end_x = margin + target_column * cell + cell - 30
-        end_y = margin + target_row * cell + cell - 34
+        if movement.get("motion") == "player":
+            end_x = margin + target_column * cell + cell - 20
+            end_y = margin + target_row * cell + cell - 20
+        else:
+            end_x = margin + target_column * cell + cell - 30
+            end_y = margin + target_row * cell + cell - 34
         if movement["origin"] == movement["destination"]:
             start_x -= cell * 0.25
             start_y += cell * 0.2

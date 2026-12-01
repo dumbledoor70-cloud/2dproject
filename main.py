@@ -418,54 +418,68 @@ class GameWindow:
         self.play_background_music("menu")
 
     def build_start_screen(self):
-        """게임 제목과 시작 버튼이 있는 첫 화면을 구성한다."""
-        self.start_frame = tk.Frame(self.root, bg="#111b2c")
+        """밝은 첫 화면에 게임 제목과 마주 보는 플레이어를 배치한다."""
+        background = "#f3ecd9"
+        self.start_frame = tk.Frame(self.root, bg=background)
         self.start_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
         self.start_canvas = tk.Canvas(self.start_frame, width=self.window_width, height=self.window_height,
-                                      bg="#111b2c", highlightthickness=0)
+                                      bg=background, highlightthickness=0)
         self.start_canvas.pack(fill="both", expand=True)
         canvas = self.start_canvas
         center_x = self.window_width / 2
         center_y = self.window_height / 2
 
         for x in range(0, self.window_width, 66):
-            canvas.create_line(x, 0, x, self.window_height, fill="#1a2940", width=1)
+            canvas.create_line(x, 0, x, self.window_height, fill="#e7ddc8", width=1)
         for y in range(0, self.window_height, 66):
-            canvas.create_line(0, y, self.window_width, y, fill="#1a2940", width=1)
+            canvas.create_line(0, y, self.window_width, y, fill="#e7ddc8", width=1)
         canvas.create_rectangle(80, 95, self.window_width - 80, self.window_height - 95,
-                                outline="#344763", width=2)
+                                outline="#b99d69", width=2)
         canvas.create_rectangle(92, 107, self.window_width - 92, self.window_height - 107,
-                                outline="#263951", width=1)
+                                outline="#d9ccb2", width=1)
         for x, y in ((175, 175), (self.window_width - 175, 165),
                      (220, self.window_height - 155),
                      (self.window_width - 230, self.window_height - 170),
                      (center_x, center_y - 120)):
-            canvas.create_text(x, y, text="✦", fill="#d9ae55", font=("맑은 고딕", 16, "bold"))
-        canvas.create_text(center_x + 4, center_y - 210, text="운 론 천 하", fill="#070d17",
+            canvas.create_text(x, y, text="✦", fill="#b48b45", font=("맑은 고딕", 16, "bold"))
+
+        canvas.create_text(center_x + 3, center_y - 210, text="운 론 천 하", fill="#c6a35f",
                            font=("맑은 고딕", 54, "bold"))
-        canvas.create_text(center_x, center_y - 216, text="운 론 천 하", fill="#f5d58a",
+        canvas.create_text(center_x, center_y - 216, text="운 론 천 하", fill="#26364b",
                            font=("맑은 고딕", 54, "bold"))
         canvas.create_line(center_x - 240, center_y - 160, center_x + 240, center_y - 160,
                            fill="#b48b45", width=2)
         canvas.create_text(center_x, center_y - 130, text="영토를 넓히고, 천하를 차지하라",
-                           fill="#c0cddd", font=("맑은 고딕", 17))
+                           fill="#75664c", font=("맑은 고딕", 17))
+
+        self.start_player_images = (
+            tk.PhotoImage(file=str(Path(__file__).with_name("start_player1.png"))),
+            tk.PhotoImage(file=str(Path(__file__).with_name("start_player2.png"))),
+        )
+        player1_x = center_x - 275
+        player2_x = center_x + 275
+        canvas.create_text(player1_x, center_y - 100, text="PLAYER 1", fill="#9b4437",
+                           font=("맑은 고딕", 12, "bold"))
+        canvas.create_text(player2_x, center_y - 100, text="PLAYER 2", fill="#315b85",
+                           font=("맑은 고딕", 12, "bold"))
+        canvas.create_image(player1_x, center_y + 48, image=self.start_player_images[0])
+        canvas.create_image(player2_x, center_y + 48, image=self.start_player_images[1])
+
         play_button = tk.Button(self.start_frame, text="PLAY", command=self.start_game,
                                 font=("맑은 고딕", 20, "bold"), bg="#d9ae55",
                                 fg="#172233", activebackground="#f0c96f",
                                 activeforeground="#172233", relief="flat", cursor="hand2")
         canvas.create_window(center_x, center_y + 50, window=play_button, width=250, height=66)
         settings_button = tk.Button(self.start_frame, text="⚙ 설정", command=self.open_settings,
-                                    font=("맑은 고딕", 11, "bold"), bg="#263951",
-                                    fg="#f5d58a", activebackground="#344963",
+                                    font=("맑은 고딕", 11, "bold"), bg="#334b4a",
+                                    fg="#fff4d9", activebackground="#46615f",
                                     activeforeground="white", relief="flat", cursor="hand2")
         canvas.create_window(self.window_width - 145, 43, window=settings_button, width=118, height=38)
         rules_button = tk.Button(self.start_frame, text="게임 규칙", command=self.open_rules,
-                                 font=("맑은 고딕", 11, "bold"), bg="#263951",
-                                 fg="#f5d58a", activebackground="#344963",
+                                 font=("맑은 고딕", 11, "bold"), bg="#334b4a",
+                                 fg="#fff4d9", activebackground="#46615f",
                                  activeforeground="white", relief="flat", cursor="hand2")
         canvas.create_window(self.window_width - 145, 91, window=rules_button, width=118, height=38)
-        canvas.create_text(center_x, center_y + 132, text="2인용 턴제 전략 보드게임",
-                           fill="#8292a9", font=("맑은 고딕", 11))
 
     def open_settings(self):
         """병사 이동 애니메이션 설정 창을 연다."""

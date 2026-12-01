@@ -80,7 +80,7 @@ class UnRonCheonHa:
         return f"({position[0] + 1}, {position[1] + 1}) 영토에 병력 {amount}명을 배치했습니다."
 
     def transfer_garrison(self, source, destination, amount):
-        """자신의 한 영토에 주둔한 병력을 다른 영토로 이동한다."""
+        """주둔 병력을 자기 영토나 플레이어의 출정 병력으로 옮긴다."""
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
         self.last_deployment = None
@@ -90,22 +90,32 @@ class UnRonCheonHa:
             and all(isinstance(value, int) for value in position)
             and 0 <= position[0] < BOARD_SIZE and 0 <= position[1] < BOARD_SIZE
         )
-        if not valid_positions(source) or not valid_positions(destination):
-            return "병력을 옮길 출발지와 도착 영토를 선택하세요."
-        if source == destination:
+        to_player = destination == "player"
+        if not valid_positions(source) or (not to_player and not valid_positions(destination)):
+            return "병력을 옮길 출발지와 도착지를 선택하세요."
+        if not to_player and source == destination:
             return "병력 출발지와 도착지는 서로 다른 영토여야 합니다."
         source_tile = self.board[source[0]][source[1]]
-        destination_tile = self.board[destination[0]][destination[1]]
-        if source_tile["owner"] != player_id or destination_tile["owner"] != player_id:
-            return "병력은 자신의 영토 사이에서만 옮길 수 있습니다."
+        destination_tile = None if to_player else self.board[destination[0]][destination[1]]
+        if source_tile["owner"] != player_id or (destination_tile and destination_tile["owner"] != player_id):
+            return "병력은 자신의 영토와 플레이어 사이에서만 옮길 수 있습니다."
         if not isinstance(amount, int) or amount < 100 or amount % 100 or amount > source_tile["garrison"]:
             return "이동 병력은 출발지에 배치된 병력 안에서 100명 단위로 정하세요."
         source_tile["garrison"] -= amount
-        destination_tile["garrison"] += amount
+        if to_player:
+            destination = self.players[player_id]["position"]
+            self.players[player_id]["troops"] += amount
+        else:
+            destination_tile["garrison"] += amount
         steps = max(1, abs(destination[0] - source[0]) + abs(destination[1] - source[1]))
         self.last_deployment = {"player_id": player_id, "origin": source,
                                 "destination": destination, "steps": steps,
-                                "motion": "transfer", "amount": amount}
+                                "motion": "transfer_player" if to_player else "transfer",
+                                "destination_type": "player" if to_player else "territory",
+                                "amount": amount}
+        if to_player:
+            return (f"({source[0] + 1}, {source[1] + 1}) 영토에서 플레이어에게 "
+                    f"병력 {amount}명을 옮겨 출정 병력에 추가했습니다.")
         return (f"({source[0] + 1}, {source[1] + 1}) 영토에서 "
                 f"({destination[0] + 1}, {destination[1] + 1}) 영토로 병력 {amount}명을 옮겼습니다.")
 

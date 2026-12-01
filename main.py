@@ -326,6 +326,7 @@ class GameWindow:
         self.garrison_tree.tag_configure("player1", foreground="#147d73")
         self.garrison_tree.tag_configure("player2", foreground="#b74e43")
         self.garrison_tree.bind("<<TreeviewSelect>>", self.on_garrison_select)
+        self.deploy_amount.trace_add("write", self.on_deploy_amount_change)
         self.render()
 
     def on_move(self):
@@ -457,7 +458,14 @@ class GameWindow:
                 return
             self.selected_tile = None
             self.deploy_to_march = True
-            self.deploy_hint.config(text="장수와 함께 이동할 병력 수를 선택하세요.")
+            available = self.game.players[player_id]["troops"]
+            amount = min(self.march.get(), available)
+            if amount == 0:
+                amount = available // 100 * 100
+            self.deploy_amount.set(amount)
+            self.march.set(amount)
+            self.garrison_tree.set(selection[0], "troops", f"{amount:,}명")
+            self.deploy_hint.config(text="플레이어와 이동할 병력 수를 설정한 뒤 배치 버튼을 누르세요.")
             return
         if len(parts) != 4 or parts[0] != "territory":
             return
@@ -470,6 +478,22 @@ class GameWindow:
         self.selected_tile = (row, column)
         self.deploy_to_march = False
         self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 병력을 배치할 수 있습니다.")
+
+    def on_deploy_amount_change(self, *_args):
+        """이동 병력 대상으로 수량을 조절하면 목록에도 바로 반영한다."""
+        if not self.deploy_to_march or not hasattr(self, "garrison_tree"):
+            return
+        try:
+            amount = int(self.deploy_amount.get())
+        except (ValueError, tk.TclError):
+            return
+        player_id = self.game.current_player
+        if amount < 0 or amount > self.game.players[player_id]["troops"]:
+            return
+        self.march.set(amount)
+        item_id = f"march-{player_id}"
+        if self.garrison_tree.exists(item_id):
+            self.garrison_tree.set(item_id, "troops", f"{amount:,}명")
 
     def on_deploy(self):
         """선택한 영토로 현재 병력 일부를 옮긴다."""
@@ -494,7 +518,7 @@ class GameWindow:
             destination = player["position"]
             deployment = {"player_id": player_id, "origin": origin, "destination": destination,
                           "steps": max(1, abs(destination[0] - origin[0]) + abs(destination[1] - origin[1]))}
-            self.game.last_message = f"장수와 함께 이동할 병력을 {amount}명으로 정했습니다."
+            self.game.last_message = f"플레이어와 함께 이동할 병력을 {amount}명으로 정했습니다."
             self.animation_running = True
             self.render()
             self.animate_soldier(deployment, self.finish_deployment_animation)
@@ -546,7 +570,7 @@ class GameWindow:
             moving_amount = self.march.get() if player_id == self.game.current_player else self.game.players[player_id]["troops"]
             moving_id = f"march-{player_id}"
             self.garrison_tree.insert("", "end", iid=moving_id, text=f"P{player_id}",
-                                      values=("장수와 함께 이동", f"{moving_amount:,}명"),
+                                      values=("플레이어와 함께 이동", f"{moving_amount:,}명"),
                                       tags=(f"player{player_id}",))
             if player_id == self.game.current_player and self.deploy_to_march:
                 self.garrison_tree.selection_set(moving_id)

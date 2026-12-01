@@ -13,6 +13,7 @@ except ImportError:
 BOARD_SIZE = 7
 MAX_TURNS = 40
 EFFECTS = ("안개", "보급", "전염병")
+GAMEPLAY_FONT = "휴먼둥근헤드라인"
 PLAYER_KEY_BINDINGS = {
     1: {
         "w": ("direction", "북"), "d": ("direction", "동"),
@@ -357,33 +358,33 @@ class GameWindow:
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
         panel = tk.Frame(self.game_frame, bg="#202e43", padx=18, pady=16)
         panel.grid(row=0, column=1, sticky="n", padx=(0, 18), pady=18)
-        self.turn_label = tk.Label(panel, text="", font=("맑은 고딕", 16, "bold"), bg="#202e43", fg="#f5d58a")
+        self.turn_label = tk.Label(panel, text="", font=("휴먼둥근헤드라인", 16, "bold"), bg="#202e43", fg="#f5d58a")
         self.turn_label.pack(anchor="w")
-        self.status_label = tk.Label(panel, text="", wraplength=245, justify="left", font=("맑은 고딕", 10), bg="#202e43", fg="white", height=3)
+        self.status_label = tk.Label(panel, text="", wraplength=245, justify="left", font=("휴먼둥근헤드라인", 10), bg="#202e43", fg="white", height=3)
         self.status_label.pack(anchor="w", pady=(4, 12))
         self.stats = {}
         for pid in (1, 2):
-            self.stats[pid] = tk.Label(panel, text="", justify="left", font=("맑은 고딕", 10, "bold"), bg="#2b3c53", fg="white", padx=9, pady=8)
+            self.stats[pid] = tk.Label(panel, text="", justify="left", font=("휴먼둥근헤드라인", 10, "bold"), bg="#2b3c53", fg="white", padx=9, pady=8)
             self.stats[pid].pack(fill="x", pady=4)
-        tk.Label(panel, text="출정 병력 (100명 단위)", font=("맑은 고딕", 10, "bold"), bg="#202e43", fg="white").pack(anchor="w", pady=(13, 4))
-        self.march_spin = tk.Spinbox(panel, from_=100, to=800, increment=100, textvariable=self.march, width=8, font=("맑은 고딕", 11))
+        tk.Label(panel, text="출정 병력 (100명 단위)", font=("휴먼둥근헤드라인", 10, "bold"), bg="#202e43", fg="white").pack(anchor="w", pady=(13, 4))
+        self.march_spin = tk.Spinbox(panel, from_=100, to=800, increment=100, textvariable=self.march, width=8, font=("휴먼둥근헤드라인", 11))
         self.march_spin.config(from_=0)
         self.march_spin.pack(anchor="w")
-        tk.Label(panel, text="방향 선택 전 병력 배치", font=("맑은 고딕", 10, "bold"), bg="#202e43", fg="#f5d58a").pack(anchor="w", pady=(12, 4))
-        self.deploy_hint = tk.Label(panel, text="보드에서 자신의 영토를 클릭하세요.", wraplength=245, justify="left", font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0")
+        tk.Label(panel, text="방향 선택 전 병력 배치", font=("휴먼둥근헤드라인", 10, "bold"), bg="#202e43", fg="#f5d58a").pack(anchor="w", pady=(12, 4))
+        self.deploy_hint = tk.Label(panel, text="보드에서 자신의 영토를 클릭하세요.", wraplength=245, justify="left", font=("휴먼둥근헤드라인", 9), bg="#202e43", fg="#afbdd0")
         self.deploy_hint.pack(anchor="w", pady=(0, 4))
-        self.deploy_spin = tk.Spinbox(panel, from_=100, to=800, increment=100, textvariable=self.deploy_amount, width=8, font=("맑은 고딕", 11))
+        self.deploy_spin = tk.Spinbox(panel, from_=100, to=800, increment=100, textvariable=self.deploy_amount, width=8, font=("휴먼둥근헤드라인", 11))
         self.deploy_spin.pack(anchor="w")
         self.deploy_button = tk.Button(panel, text="선택한 영토에 병력 배치", command=self.on_deploy,
-                                       font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white", relief="flat", pady=6)
+                                       font=("휴먼둥근헤드라인", 10, "bold"), bg="#344963", fg="white", relief="flat", pady=6)
         self.deploy_button.pack(fill="x", pady=(5, 3))
         self.transfer_button = tk.Button(panel, text="영토 간 병력 이동", command=self.toggle_transfer_mode,
-                                         font=("맑은 고딕", 10, "bold"), bg="#496078", fg="white", relief="flat", pady=6)
+                                         font=("휴먼둥근헤드라인", 10, "bold"), bg="#496078", fg="white", relief="flat", pady=6)
         self.transfer_button.pack(fill="x", pady=(0, 4))
         self.finish_deployment_button = tk.Button(panel, text="배치 완료 · 방향 선택", command=self.finish_deployment,
-                                                  font=("맑은 고딕", 10, "bold"), bg="#247d77", fg="white", relief="flat", pady=6)
+                                                  font=("휴먼둥근헤드라인", 10, "bold"), bg="#247d77", fg="white", relief="flat", pady=6)
         self.finish_deployment_button.pack(fill="x", pady=(0, 4))
-        tk.Label(panel, text="이동 방향", font=("맑은 고딕", 10, "bold"), bg="#202e43", fg="white").pack(anchor="w", pady=(12, 4))
+        tk.Label(panel, text="이동 방향", font=("휴먼둥근헤드라인", 10, "bold"), bg="#202e43", fg="white").pack(anchor="w", pady=(12, 4))
         self.direction_buttons = []
         for direction in ("북", "동", "남", "서"):
             button = tk.Radiobutton(panel, text=direction, variable=self.direction, value=direction, indicatoron=False,
@@ -392,26 +393,29 @@ class GameWindow:
             button.pack(side="left", padx=2)
             self.direction_buttons.append(button)
         self.move_button = tk.Button(panel, text="주사위 굴리고 이동", command=self.on_move,
-                                     font=("맑은 고딕", 11, "bold"), bg="#d9ae55", fg="#172233",
+                                     font=("휴먼둥근헤드라인", 11, "bold"), bg="#d9ae55", fg="#172233",
                                      relief="flat", pady=9, cursor="hand2")
         self.move_button.pack(fill="x", pady=(16, 10))
         tk.Label(panel, text="칸 안내\n◆ 본성   ★ 거점\n안 안개   + 보급   전 전염병",
-                 justify="left", font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w")
+                 justify="left", font=("휴먼둥근헤드라인", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w")
         self.surrender_button = tk.Button(panel, text="플레이어 1 항복", command=self.surrender,
-                                          font=("맑은 고딕", 10, "bold"), bg="#934d4b",
+                                          font=("휴먼둥근헤드라인", 10, "bold"), bg="#934d4b",
                                           fg="white", activebackground="#b85d58",
                                           relief="flat", pady=6)
         self.surrender_button.pack(fill="x", pady=(15, 0))
         garrison_panel = tk.Frame(self.game_frame, bg="#202e43", padx=14, pady=16)
         garrison_panel.grid(row=0, column=2, sticky="n", padx=(0, 18), pady=18)
-        tk.Label(garrison_panel, text="영토별 주둔 병력", font=("맑은 고딕", 14, "bold"),
+        tk.Label(garrison_panel, text="영토별 주둔 병력", font=("휴먼둥근헤드라인", 14, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w")
         tk.Label(garrison_panel, text="각 진영이 보유한 영토와 배치 병력",
-                 font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", pady=(3, 8))
+                 font=("휴먼둥근헤드라인", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", pady=(3, 8))
         garrison_table = tk.Frame(garrison_panel, bg="#202e43")
         garrison_table.pack(fill="both", expand=True)
+        game_tree_style = ttk.Style(self.root)
+        game_tree_style.configure("Game.Treeview", font=(GAMEPLAY_FONT, 9), rowheight=25)
+        game_tree_style.configure("Game.Treeview.Heading", font=(GAMEPLAY_FONT, 9, "bold"))
         self.garrison_tree = ttk.Treeview(garrison_table, columns=("territory", "troops", "total"),
-                                          show="tree headings", height=22)
+                                          show="tree headings", height=22, style="Game.Treeview")
         self.garrison_tree.heading("#0", text="진영")
         self.garrison_tree.heading("territory", text="영토")
         self.garrison_tree.heading("troops", text="병사 수")

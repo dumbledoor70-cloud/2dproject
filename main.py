@@ -239,6 +239,8 @@ class UnRonCheonHa:
         self.turn += 1
         self.current_player = 3 - self.current_player
         player_id = self.current_player
+        if player_id == 2 and self.turn == 2:
+            return
         income = sum(100 for row in self.board for tile in row
                      if tile["owner"] == player_id and tile["kind"] in ("base", "fort"))
         self.players[player_id]["troops"] += income

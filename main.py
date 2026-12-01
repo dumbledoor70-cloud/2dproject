@@ -298,6 +298,7 @@ class GameWindow:
         self.root.geometry("1320x650")
         self.game_frame = tk.Frame(self.root, bg="#172233")
         self.game_frame.place_forget()
+        self.board_top = 92
         self.direction = tk.StringVar(value="동")
         self.march = tk.IntVar(value=0)
         self.deploy_amount = tk.IntVar(value=100)
@@ -325,7 +326,8 @@ class GameWindow:
             1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
         }
-        self.canvas = tk.Canvas(self.game_frame, width=525, height=525, highlightthickness=0)
+        self.canvas = tk.Canvas(self.game_frame, width=525, height=525 + self.board_top,
+                                highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
         panel = tk.Frame(self.game_frame, bg="#202e43", padx=18, pady=16)
         panel.grid(row=0, column=1, sticky="n", padx=(0, 18), pady=18)
@@ -594,13 +596,13 @@ class GameWindow:
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]
         start_x = margin + origin_column * cell + cell / 2
-        start_y = margin + origin_row * cell + cell / 2
+        start_y = self.board_top + margin + origin_row * cell + cell / 2
         if movement.get("motion") in ("player", "transfer_player"):
             end_x = margin + target_column * cell + cell - 20
-            end_y = margin + target_row * cell + cell - 20
+            end_y = self.board_top + margin + target_row * cell + cell - 20
         else:
             end_x = margin + target_column * cell + cell - 30
-            end_y = margin + target_row * cell + cell - 34
+            end_y = self.board_top + margin + target_row * cell + cell - 34
         if movement["origin"] == movement["destination"]:
             start_x -= cell * 0.25
             start_y += cell * 0.2
@@ -641,9 +643,9 @@ class GameWindow:
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]
         start_x = margin + origin_column * cell + cell / 2
-        start_y = margin + origin_row * cell + cell / 2 + 2
+        start_y = self.board_top + margin + origin_row * cell + cell / 2 + 2
         end_x = margin + target_column * cell + cell / 2
-        end_y = margin + target_row * cell + cell / 2 + 2
+        end_y = self.board_top + margin + target_row * cell + cell / 2 + 2
         player_id = self.canvas.create_image(
             start_x, start_y, image=self.player_sprites[movement["player_id"]],
             anchor="center", tags=("moving_player",))
@@ -675,7 +677,7 @@ class GameWindow:
     def draw_dice_face(self, face, bounce=0):
         """보드 위에 주사위 한 면과 튀어 오르는 그림자를 그린다."""
         self.canvas.delete("rolling_dice")
-        center_x, base_y, size = 262.5, 262.5, 72
+        center_x, base_y, size = 262.5, self.board_top / 2, 72
         center_y = base_y - bounce
         shadow_width = 24 + bounce * 0.7
         self.canvas.create_oval(center_x - shadow_width, base_y + 30,
@@ -763,10 +765,10 @@ class GameWindow:
         if self.deployment_locked or self.animation_running:
             return
         margin, cell = 10.5, 72.15
-        if event.x < margin or event.y < margin:
+        if event.x < margin or event.y < self.board_top + margin:
             return
         column = int((event.x - margin) // cell)
-        row = int((event.y - margin) // cell)
+        row = int((event.y - self.board_top - margin) // cell)
         if not (0 <= row < BOARD_SIZE and 0 <= column < BOARD_SIZE):
             return
         player_id = self.game.current_player
@@ -1043,12 +1045,12 @@ class GameWindow:
         """보드 이미지 위에 영토, 특수 칸, 장수를 그린다."""
         game = self.game
         self.canvas.delete("all")
-        self.canvas.create_image(0, 0, image=self.board_image, anchor="nw")
+        self.canvas.create_image(0, self.board_top, image=self.board_image, anchor="nw")
         cell, margin = 72.15, 10.5
         effect_labels = {"안개": "安", "보급": "+", "전염병": "疫"}
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
-                x, y = margin + c * cell, margin + r * cell
+                x, y = margin + c * cell, self.board_top + margin + r * cell
                 if self.selected_tile == (r, c):
                     self.canvas.create_rectangle(x + 2, y + 2, x + cell - 2, y + cell - 2,
                                                  outline="#f5d58a", width=3)
@@ -1073,7 +1075,7 @@ class GameWindow:
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
                 if tile["garrison"] > 0 and (self.hidden_garrison is None or (r, c) not in self.hidden_garrison):
-                    x, y = margin + c * cell, margin + r * cell
+                    x, y = margin + c * cell, self.board_top + margin + r * cell
                     self.canvas.create_image(x + cell - 30, y + cell - 34,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",
                                              tags=("garrison",))

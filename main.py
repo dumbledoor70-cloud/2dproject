@@ -296,6 +296,7 @@ class GameWindow:
         self.root = root
         self.game = UnRonCheonHa()
         self.music_enabled = True
+        self.music_setting_var = tk.BooleanVar(value=True)
         self.music_scene = "menu"
         self.root.title("운론천하")
         self.root.configure(bg="#172233")
@@ -471,7 +472,7 @@ class GameWindow:
         dialog.configure(bg="#202e43")
         dialog.resizable(False, False)
         dialog.transient(self.root)
-        dialog.geometry("380x230")
+        dialog.geometry("380x265")
         tk.Label(dialog, text="게임 설정", font=("맑은 고딕", 18, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(22, 12))
         tk.Checkbutton(dialog, text="병사 이동 애니메이션 사용",
@@ -479,6 +480,11 @@ class GameWindow:
                        font=("맑은 고딕", 11), bg="#202e43", fg="white",
                        activebackground="#202e43", activeforeground="white",
                        selectcolor="#344963").pack(anchor="w", padx=24)
+        tk.Checkbutton(dialog, text="배경 음악 재생",
+                       variable=self.music_setting_var, command=self.apply_music_setting,
+                       font=("맑은 고딕", 11), bg="#202e43", fg="white",
+                       activebackground="#202e43", activeforeground="white",
+                       selectcolor="#344963").pack(anchor="w", padx=24, pady=(5, 0))
         tk.Label(dialog, text="끄면 병력 배치와 이동 애니메이션을 생략합니다.",
                  font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", padx=24, pady=(8, 20))
         tk.Button(dialog, text="닫기", command=dialog.destroy,
@@ -517,6 +523,14 @@ class GameWindow:
     def apply_settings(self):
         """설정 화면의 선택을 게임 옵션에 반영한다."""
         self.animations_enabled = self.animation_setting_var.get()
+
+    def apply_music_setting(self):
+        """설정에서 배경 음악 재생을 켜거나 끈다."""
+        self.music_enabled = self.music_setting_var.get()
+        if self.music_enabled:
+            self.play_background_music(self.music_scene)
+        else:
+            self.stop_background_music()
 
     def stop_background_music(self):
         """현재 반복 재생 중인 배경 음악을 멈춘다."""

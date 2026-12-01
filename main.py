@@ -18,13 +18,13 @@ PLAYER_KEY_BINDINGS = {
         "w": ("direction", "북"), "d": ("direction", "동"),
         "s": ("direction", "남"), "a": ("direction", "서"),
         "space": ("move",), "q": ("deploy",), "e": ("transfer",),
-        "f": ("finish_deployment",), "r": ("new_game",),
+        "f": ("finish_deployment",), "r": ("surrender",),
     },
     2: {
         "Up": ("direction", "북"), "Right": ("direction", "동"),
         "Down": ("direction", "남"), "Left": ("direction", "서"),
         "Return": ("move",), "o": ("deploy",), "p": ("transfer",),
-        "i": ("finish_deployment",), "BackSpace": ("new_game",),
+        "i": ("finish_deployment",), "x": ("surrender",),
     },
 }
 
@@ -396,9 +396,11 @@ class GameWindow:
         self.move_button.pack(fill="x", pady=(16, 10))
         tk.Label(panel, text="칸 안내\n◆ 본성   ★ 거점\n안 안개   + 보급   전 전염병",
                  justify="left", font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w")
-        self.new_game_button = tk.Button(panel, text="새 게임", command=self.new_game, font=("맑은 고딕", 10, "bold"),
-                                            bg="#344963", fg="white", relief="flat", pady=6)
-        self.new_game_button.pack(fill="x", pady=(15, 0))
+        self.surrender_button = tk.Button(panel, text="플레이어 1 항복", command=self.surrender,
+                                          font=("맑은 고딕", 10, "bold"), bg="#934d4b",
+                                          fg="white", activebackground="#b85d58",
+                                          relief="flat", pady=6)
+        self.surrender_button.pack(fill="x", pady=(15, 0))
         garrison_panel = tk.Frame(self.game_frame, bg="#202e43", padx=14, pady=16)
         garrison_panel.grid(row=0, column=2, sticky="n", padx=(0, 18), pady=18)
         tk.Label(garrison_panel, text="영토별 주둔 병력", font=("맑은 고딕", 14, "bold"),
@@ -463,12 +465,12 @@ class GameWindow:
                 break
         if action is None:
             return None
-        if self.animation_running:
+        if self.animation_running or self.game.winner is not None:
             return "break"
 
         command = action[0]
-        if command == "new_game":
-            self.new_game()
+        if command == "surrender":
+            self.surrender(selected_player)
             return "break"
         if selected_player != self.game.current_player:
             return "break"
@@ -633,10 +635,10 @@ class GameWindow:
         tk.Label(dialog, text="키보드 조작", font=("맑은 고딕", 15, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(6, 5))
         controls = """플레이어 1 (WASD): 이동 방향 W/A/S/D · 주사위와 이동 Space
-병력 배치 Q · 영토 간 병력 이동 E · 배치 완료 F · 새 게임 R
+병력 배치 Q · 영토 간 병력 이동 E · 배치 완료 F · 항복 R
 
 플레이어 2 (방향키): 이동 방향 ↑/←/↓/→ · 주사위와 이동 Enter
-병력 배치 O · 영토 간 병력 이동 P · 배치 완료 I · 새 게임 Backspace
+병력 배치 O · 영토 간 병력 이동 P · 배치 완료 I · 항복 X
 
 배치할 영토는 오른쪽 목록에서 선택하고, 병력 수는 입력 칸에서 조절하세요.
 영토 간 병력 이동은 출발지와 도착지를 선택한 뒤 배치 키를 누르면 됩니다."""
@@ -1176,30 +1178,23 @@ class GameWindow:
         self.game.last_message = "병력 배치를 마쳤습니다. 이동 방향을 선택하세요."
         self.render()
 
-    def new_game(self):
-        """새 보드와 초기 병력으로 대전을 다시 시작한다."""
-        if self.animation_after_id is not None:
-            self.root.after_cancel(self.animation_after_id)
-            self.animation_after_id = None
-        self.animation_running = False
-        self.hidden_garrison = None
-        self.animated_player_movement = None
-        self.dice_value = None
-        self.game = UnRonCheonHa()
-        self.direction.set("동")
-        self.march.set(0)
-        self.deploy_amount.set(100)
-        self.deployments_this_turn = 0
-        self.selected_tile = None
-        self.selected_source_tile = None
-        self.transfer_to_player = False
-        self.transfer_mode = False
-        self.deploy_to_march = False
-        self.deployment_locked = False
-        self.deploy_button.config(text="선택한 영토에 병력 배치")
-        self.transfer_button.config(text="영토 간 병력 이동")
-        self.move_button.config(state="normal")
+    def surrender(self, player_id=None):
+        """지정한 플레이어의 항복을 처리하고 상대방 승리를 표시한다."""
+        if self.animation_running or self.game.winner is not None:
+            return
+        loser = player_id or self.game.current_player
+        if loser not in (1, 2):
+            return
+        winner = 3 - loser
+        loser_particle = "이" if loser == 1 else "가"
+        self.game.winner = winner
+        self.game.last_message = (
+            f"플레이어 {loser}{loser_particle} 항복하였습니다.\n플레이어 {winner} 승리!"
+        )
         self.render()
+        self.status_label.config(text=self.game.last_message)
+        self.move_button.config(state="disabled")
+        self.surrender_button.config(state="disabled")
 
     def update_garrison_list(self):
         """진영별 소유 영토와 영토마다 배치된 병력을 목록에 갱신한다."""
@@ -1306,14 +1301,19 @@ class GameWindow:
         if self.transfer_mode:
             has_destination = self.selected_tile is not None or self.transfer_to_player
             can_deploy = (self.selected_source_tile is not None and has_destination and maximum >= 100)
-        self.deploy_spin.config(to=max(100, maximum), state="normal" if not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
-        self.deploy_button.config(state="normal" if not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
-        self.transfer_button.config(state="normal" if not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
-        self.finish_deployment_button.config(state="normal" if not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
+        game_active = game.winner is None
+        self.deploy_spin.config(to=max(100, maximum), state="normal" if game_active and not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
+        self.deploy_button.config(state="normal" if game_active and not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
+        self.transfer_button.config(state="normal" if game_active and not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
+        self.finish_deployment_button.config(state="normal" if game_active and not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         for button in self.direction_buttons:
-            button.config(state="normal" if self.deployment_locked and not self.animation_running else "disabled")
-        self.move_button.config(state="normal" if (self.deployment_locked or player["skip"]) and not self.animation_running else "disabled")
-        self.new_game_button.config(state="disabled" if self.animation_running else "normal")
+            button.config(state="normal" if game_active and self.deployment_locked and not self.animation_running else "disabled")
+        self.move_button.config(
+            state="normal" if game.winner is None and (self.deployment_locked or player["skip"])
+            and not self.animation_running else "disabled")
+        self.surrender_button.config(
+            text=f"플레이어 {game.current_player} 항복",
+            state="normal" if game.winner is None and not self.animation_running else "disabled")
         if self.transfer_mode and self.selected_source_tile is None:
             hint = "병력을 옮길 출발 영토를 선택하세요."
         elif self.transfer_mode and self.transfer_to_player:

@@ -142,8 +142,8 @@ class UnRonCheonHa:
             lands, forts = self.territory_count(pid)
             print(f"P{pid}: 병력 {player['troops']}명 · 영토 {lands}곳 · 거점 {forts}/3")
 
-    def move(self, direction, march):
-        """병력을 정한 뒤 주사위를 굴려 이동하고 도착 칸을 처리한다."""
+    def move(self, direction, march, dice_roll=None):
+        """병력과 주사위 눈을 적용해 이동하고 도착 칸을 처리한다."""
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
         self.last_deployment = None
@@ -159,7 +159,9 @@ class UnRonCheonHa:
             player["skip"] = False
             return "안개 때문에 이번 차례는 이동할 수 없습니다."
 
-        dice = self.rng.randint(1, 6)
+        dice = self.rng.randint(1, 6) if dice_roll is None else dice_roll
+        if not isinstance(dice, int) or not 1 <= dice <= 6:
+            return "주사위 눈은 1부터 6까지여야 합니다."
         self.last_dice_roll = dice
         dr, dc = {"북": (-1, 0), "남": (1, 0), "동": (0, 1), "서": (0, -1)}[direction]
         r, c = player["position"]
@@ -437,7 +439,16 @@ class GameWindow:
 
         return (
             {1: frames_for_row(0, 5), 2: frames_for_row(1, 5)},
-            {1: frames_for_row(2, 5), 2: frames_for_row(3, 5)},
+            {
+                1: {
+                    "east": frames_for_row(2, 5), "west": frames_for_row(4, 5),
+                    "south": frames_for_row(6, 5), "north": frames_for_row(8, 5),
+                },
+                2: {
+                    "east": frames_for_row(3, 5), "west": frames_for_row(5, 5),
+                    "south": frames_for_row(7, 5), "north": frames_for_row(9, 5),
+                },
+            },
         )
 
     def build_start_screen(self):
@@ -640,13 +651,14 @@ class GameWindow:
             return
         self.animation_running = True
         self.dice_value = None
+        dice_roll = game.rng.randint(1, 6)
         game.last_message = "주사위를 굴립니다..."
         self.render()
-        self.animate_dice_roll(lambda: self.resolve_dice_move(direction, march))
+        self.animate_dice_roll(lambda: self.resolve_dice_move(direction, march, dice_roll))
 
-    def resolve_dice_move(self, direction, march):
-        """주사위 애니메이션 뒤 실제 눈을 굴려 이동 결과를 계산한다."""
-        result = self.game.move(direction, march)
+    def resolve_dice_move(self, direction, march, dice_roll):
+        """미리 정한 주사위 눈과 같은 값으로 이동 결과를 계산한다."""
+        result = self.game.move(direction, march, dice_roll)
         self.game.last_message = result
         movement = self.game.last_player_movement
         self.animated_player_movement = movement
@@ -702,7 +714,13 @@ class GameWindow:
                                               anchor="center", tags=("moving_soldier",))
         self.canvas.tag_raise(soldier_id)
         self.canvas.update_idletasks()
-        walk_frames = self.soldier_walk_sprites[movement["player_id"]]
+        delta_row = target_row - origin_row
+        delta_column = target_column - origin_column
+        if abs(delta_column) >= abs(delta_row) and delta_column != 0:
+            direction = "east" if delta_column > 0 else "west"
+        else:
+            direction = "south" if delta_row > 0 else "north"
+        walk_frames = self.soldier_walk_sprites[movement["player_id"]][direction]
         frame_count = max(20, movement["steps"] * 16)
         frame_delay = 45
         frame = 0
@@ -779,6 +797,27 @@ class GameWindow:
         y = (self.board_top - sprite.height()) // 2
         self.canvas.create_image(x, y, image=sprite, anchor="nw", tags=("rolling_dice",))
         self.canvas.tag_raise("rolling_dice")
+
+    def draw_dice_result(self, value):
+        """주사위 애니메이션 뒤 실제 이동에 쓰인 눈을 보드 위에 표시한다."""
+        size = 62
+        x = (525 - size) / 2
+        y = max(5, (self.board_top - size) / 2)
+        self.canvas.create_rectangle(x, y, x + size, y + size, fill="#f7f3e8",
+                                     outline="#536276", width=3, tags=("dice_result",))
+        positions = {
+            1: ((0.5, 0.5),),
+            2: ((0.25, 0.25), (0.75, 0.75)),
+            3: ((0.25, 0.25), (0.5, 0.5), (0.75, 0.75)),
+            4: ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)),
+            5: ((0.25, 0.25), (0.75, 0.25), (0.5, 0.5), (0.25, 0.75), (0.75, 0.75)),
+            6: ((0.25, 0.2), (0.75, 0.2), (0.25, 0.5), (0.75, 0.5), (0.25, 0.8), (0.75, 0.8)),
+        }
+        for x_ratio, y_ratio in positions[value]:
+            cx, cy = x + size * x_ratio, y + size * y_ratio
+            radius = 4
+            self.canvas.create_oval(cx - radius, cy - radius, cx + radius, cy + radius,
+                                    fill="#253247", outline="", tags=("dice_result",))
 
     def load_dice_frames(self):
         """투명 4×4 주사위 시트에서 애니메이션 프레임을 읽는다."""
@@ -1169,7 +1208,7 @@ class GameWindow:
                                              tags=("garrison",))
         self.canvas.tag_raise("garrison")
         if self.dice_value is not None:
-            self.draw_dice_sprite(len(self.dice_frames) - 1)
+            self.draw_dice_result(self.dice_value)
         self.turn_label.config(text=f"차례 {game.turn} / {MAX_TURNS} · P{game.current_player}")
         self.status_label.config(text=game.last_message)
         self.update_garrison_list()

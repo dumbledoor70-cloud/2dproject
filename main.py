@@ -537,9 +537,19 @@ class GameWindow:
             return
         game.last_message = result
         movement = game.last_player_movement
-        if movement and movement["march"] > 0:
+        if movement:
             self.animation_running = True
+            self.animated_player_movement = movement
             self.render()
+            self.animate_player(movement, lambda: self.finish_player_movement(movement))
+            return
+        self.complete_turn()
+
+    def finish_player_movement(self, movement):
+        """플레이어가 도착한 뒤 출정 병사를 움직이고 차례를 마친다."""
+        self.animated_player_movement = None
+        self.render()
+        if movement["march"] > 0:
             self.animate_soldier(movement, self.complete_turn)
             return
         self.complete_turn()
@@ -880,6 +890,7 @@ class GameWindow:
             self.animation_after_id = None
         self.animation_running = False
         self.hidden_garrison = None
+        self.animated_player_movement = None
         self.game = UnRonCheonHa()
         self.direction.set("동")
         self.march.set(0)

@@ -317,6 +317,7 @@ class GameWindow:
         self.animation_after_id = None
         self.hidden_garrison = None
         self.dice_value = None
+        self.dice_frames = self.load_dice_frames()
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
         self.player_sprites = {
             1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(6, 6),
@@ -710,6 +711,25 @@ class GameWindow:
                                     fill="#9d3e32", outline="#782c25", width=1,
                                     tags=("rolling_dice",))
         self.canvas.tag_raise("rolling_dice")
+
+    def load_dice_frames(self):
+        """투명 4×4 주사위 시트에서 애니메이션 프레임을 읽는다."""
+        self.dice_sheet = tk.PhotoImage(file=str(Path(__file__).with_name("주사위.png")))
+        columns = rows = 4
+        if self.dice_sheet.width() % columns or self.dice_sheet.height() % rows:
+            raise ValueError("주사위 스프라이트 시트는 4×4 프레임이어야 합니다.")
+        frame_width = self.dice_sheet.width() // columns
+        frame_height = self.dice_sheet.height() // rows
+        frames = []
+        for row in range(rows):
+            for column in range(columns):
+                frame = tk.PhotoImage(width=frame_width, height=frame_height)
+                x1, y1 = column * frame_width, row * frame_height
+                self.dice_sheet.tk.call(
+                    str(frame), "copy", str(self.dice_sheet), "-from",
+                    x1, y1, x1 + frame_width, y1 + frame_height, "-to", 0, 0)
+                frames.append(frame.subsample(3, 3))
+        return frames
 
     def animate_dice_roll(self, on_complete):
         """주사위를 위에서 떨어뜨려 튀긴 뒤 멈춘다."""

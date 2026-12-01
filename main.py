@@ -530,7 +530,7 @@ class GameWindow:
                                                  image=self.player_sprites[pid], anchor="center")
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
-                if tile["garrison"] and self.hidden_garrison != (r, c):
+                if tile["garrison"] > 0 and self.hidden_garrison != (r, c):
                     x, y = margin + c * cell, margin + r * cell
                     self.canvas.create_image(x + cell - 30, y + cell - 34,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",

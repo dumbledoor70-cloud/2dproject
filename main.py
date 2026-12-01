@@ -14,6 +14,7 @@ BOARD_SIZE = 7
 MAX_TURNS = 40
 EFFECTS = ("안개", "보급", "전염병")
 GAMEPLAY_FONT = "궁서체"
+PLAYER_NAMES = {1: "광개토대왕", 2: "칭기즈 칸"}
 PLAYER_KEY_BINDINGS = {
     1: {
         "w": ("direction", "북"), "d": ("direction", "동"),
@@ -144,19 +145,19 @@ class UnRonCheonHa:
         """현재 보드와 두 플레이어의 주요 수치를 출력한다."""
         symbols = {"land": "·", "base": "城", "fort": "★"}
         effects = {"안개": "안", "보급": "+", "전염병": "전"}
-        print(f"\n차례 {self.turn}/{MAX_TURNS} · 플레이어 {self.current_player}")
+        print(f"\n차례 {self.turn}/{MAX_TURNS} · {PLAYER_NAMES[self.current_player]}")
         for r, row in enumerate(self.board):
             cells = []
             for c, tile in enumerate(row):
                 symbol = effects.get(tile["effect"], symbols[tile["kind"]])
                 for pid, player in self.players.items():
                     if player["position"] == (r, c):
-                        symbol = f"P{pid}"
+                        symbol = "광" if pid == 1 else "칭"
                 cells.append(f"{symbol:^3}")
             print("|" + "|".join(cells) + "|")
         for pid, player in self.players.items():
             lands, forts = self.territory_count(pid)
-            print(f"P{pid}: 병력 {player['troops']}명 · 영토 {lands}곳 · 거점 {forts}/3")
+            print(f"{PLAYER_NAMES[pid]}: 병력 {player['troops']}명 · 영토 {lands}곳 · 거점 {forts}/3")
 
     def move(self, direction, march, dice_roll=None):
         """병력과 주사위 눈을 적용해 이동하고 도착 칸을 처리한다."""
@@ -217,11 +218,11 @@ class UnRonCheonHa:
         effect = target["effect"]
         if previous_owner != player_id:
             if target["kind"] == "fort":
-                self.last_board_events.append(f"플레이어 {player_id} 거점 점령!")
+                self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 거점 점령!")
             elif target["kind"] == "base":
-                self.last_board_events.append(f"플레이어 {player_id} 본성 함락!")
+                self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 본성 함락!")
             else:
-                self.last_board_events.append(f"플레이어 {player_id} 영토 점령!")
+                self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 영토 점령!")
         if effect == "보급":
             player["troops"] += 100
             result += " 보급 +100명."
@@ -239,11 +240,11 @@ class UnRonCheonHa:
         own_base = (0, 0) if player_id == 1 else (6, 6)
         if target["kind"] == "base" and destination != own_base:
             self.winner = player_id
-            result += f" 적 본성을 함락해 플레이어 {player_id} 승리!"
+            result += f" 적 본성을 함락해 {PLAYER_NAMES[player_id]} 승리!"
         _, forts = self.territory_count(player_id)
         if forts >= 2:
             self.winner = player_id
-            result += f" 거점 2곳을 확보해 플레이어 {player_id} 승리!"
+            result += f" 거점 2곳을 확보해 {PLAYER_NAMES[player_id]} 승리!"
         self.last_player_movement = {
             "player_id": player_id,
             "origin": (r, c),
@@ -320,7 +321,7 @@ class UnRonCheonHa:
         if self.winner == 0:
             print(f"{MAX_TURNS}차례 종료 · 영토와 병력 수가 같아 무승부입니다.")
         else:
-            print(f"플레이어 {self.winner} 승리! 천하를 통일했습니다.")
+            print(f"{PLAYER_NAMES[self.winner]} 승리! 천하를 통일했습니다.")
 
 
 class GameWindow:
@@ -413,7 +414,7 @@ class GameWindow:
                                      font=(GAMEPLAY_FONT, 11, "bold"), bg="#d9ae55", fg="#172233",
                                      relief="flat", pady=9, cursor="hand2")
         self.move_button.pack(fill="x", pady=(16, 10))
-        self.surrender_button = tk.Button(panel, text="플레이어 1 항복", command=self.surrender,
+        self.surrender_button = tk.Button(panel, text=f"{PLAYER_NAMES[1]} 항복", command=self.surrender,
                                           font=(GAMEPLAY_FONT, 10, "bold"), bg="#934d4b",
                                           fg="white", activebackground="#b85d58",
                                           relief="flat", pady=6)
@@ -435,7 +436,7 @@ class GameWindow:
         self.garrison_tree.heading("territory", text="영토")
         self.garrison_tree.heading("troops", text="병사 수")
         self.garrison_tree.heading("total", text="총 병력")
-        self.garrison_tree.column("#0", width=55, minwidth=45, stretch=False, anchor="center")
+        self.garrison_tree.column("#0", width=105, minwidth=95, stretch=False, anchor="center")
         self.garrison_tree.column("territory", width=145, minwidth=120, stretch=True)
         self.garrison_tree.column("troops", width=70, minwidth=65, stretch=False, anchor="e")
         self.garrison_tree.column("total", width=70, minwidth=65, stretch=False, anchor="e")
@@ -596,9 +597,9 @@ class GameWindow:
         )
         player1_x = center_x - 275
         player2_x = center_x + 275
-        canvas.create_text(player1_x, center_y - 100, text="PLAYER 1", fill="#9b4437",
+        canvas.create_text(player1_x, center_y - 100, text=PLAYER_NAMES[1], fill="#9b4437",
                            font=("맑은 고딕", 12, "bold"))
-        canvas.create_text(player2_x, center_y - 100, text="PLAYER 2", fill="#315b85",
+        canvas.create_text(player2_x, center_y - 100, text=PLAYER_NAMES[2], fill="#315b85",
                            font=("맑은 고딕", 12, "bold"))
         canvas.create_image(player1_x, center_y + 48, image=self.start_player_images[0])
         canvas.create_image(player2_x, center_y + 48, image=self.start_player_images[1])
@@ -656,7 +657,8 @@ class GameWindow:
         tk.Label(dialog, text="게임 규칙", font=("맑은 고딕", 20, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(20, 10))
         rules = (
-            "1. 각 플레이어는 본성에서 시작합니다. 첫 병력은 P1 700명, P2 800명입니다.\n\n"
+            f"1. {PLAYER_NAMES[1]}과 {PLAYER_NAMES[2]}은 각자 본성에서 시작합니다. "
+            f"첫 병력은 {PLAYER_NAMES[1]} 700명, {PLAYER_NAMES[2]} 800명입니다.\n\n"
             "2. 방향을 정하기 전에 예비 병력을 자기 영토에 배치하거나 플레이어와 함께 출정할 병력을 정할 수 있습니다. "
             "이미 영토에 배치한 병력은 다른 자기 영토나 플레이어의 출정 병력으로 이동할 수 있습니다.\n\n"
             "3. 북·남·동·서 중 한 방향을 고르면 주사위 눈만큼 이동합니다. 보드 밖으로 나가는 이동은 실패합니다.\n\n"
@@ -672,10 +674,10 @@ class GameWindow:
                        fill="x", padx=24, pady=(0, 8))
         tk.Label(dialog, text="키보드 조작", font=("맑은 고딕", 15, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(6, 5))
-        controls = """플레이어 1 (WASD): 이동 방향 W/A/S/D · 주사위와 이동 Space
+        controls = f"""{PLAYER_NAMES[1]} (WASD): 이동 방향 W/A/S/D · 주사위와 이동 Space
 병력 배치 Q · 영토 간 병력 이동 E · 배치 완료 F · 항복 R
 
-플레이어 2 (방향키): 이동 방향 ↑/←/↓/→ · 주사위와 이동 Enter
+{PLAYER_NAMES[2]} (방향키): 이동 방향 ↑/←/↓/→ · 주사위와 이동 Enter
 병력 배치 O · 영토 간 병력 이동 P · 배치 완료 I · 항복 X
 
 배치할 영토는 오른쪽 목록에서 선택하고, 병력 수는 입력 칸에서 조절하세요.
@@ -999,7 +1001,7 @@ class GameWindow:
         self.render()
         if game.winner is not None:
             self.move_button.config(state="disabled")
-            winner = "무승부" if game.winner == 0 else f"플레이어 {game.winner} 승리"
+            winner = "무승부" if game.winner == 0 else f"{PLAYER_NAMES[game.winner]} 승리"
             game.last_message += f"\n{winner}!"
             self.status_label.config(text=game.last_message)
         self.update_garrison_list()
@@ -1260,10 +1262,9 @@ class GameWindow:
         if loser not in (1, 2):
             return
         winner = 3 - loser
-        loser_particle = "이" if loser == 1 else "가"
         self.game.winner = winner
         self.game.last_message = (
-            f"플레이어 {loser}{loser_particle} 항복하였습니다.\n플레이어 {winner} 승리!"
+            f"{PLAYER_NAMES[loser]}이 항복하였습니다.\n{PLAYER_NAMES[winner]} 승리!"
         )
         self.render()
         self.status_label.config(text=self.game.last_message)
@@ -1284,7 +1285,7 @@ class GameWindow:
                 tile["garrison"] for row in self.game.board for tile in row
                 if tile["owner"] == player_id)
             moving_id = f"march-{player_id}"
-            items[moving_id] = (f"P{player_id}",
+            items[moving_id] = (PLAYER_NAMES[player_id],
                                 ("플레이어와 함께 이동", f"{moving_amount:,}명", f"{total_troops:,}명"))
             if player_id == self.game.current_player and (
                     self.deploy_to_march or (self.transfer_mode and self.transfer_to_player)):
@@ -1297,7 +1298,7 @@ class GameWindow:
                     item_id = f"territory-{player_id}-{row_index}-{column_index}"
                     if self.transfer_mode and self.selected_source_tile == (row_index, column_index):
                         territory = f"출발 · {territory}"
-                    items[item_id] = (f"P{player_id}", (territory, f"{tile['garrison']:,}명", ""))
+                    items[item_id] = (PLAYER_NAMES[player_id], (territory, f"{tile['garrison']:,}명", ""))
                     if player_id == self.game.current_player and self.selected_tile == (row_index, column_index):
                         select_item(item_id)
         wanted_ids = set(items)
@@ -1362,12 +1363,12 @@ class GameWindow:
         self.canvas.tag_raise("garrison")
         if self.dice_value is not None:
             self.draw_dice_result(self.dice_value)
-        self.turn_label.config(text=f"차례 {game.turn} / {MAX_TURNS} · P{game.current_player}")
+        self.turn_label.config(text=f"차례 {game.turn} / {MAX_TURNS} · {PLAYER_NAMES[game.current_player]}")
         self.status_label.config(text=game.last_message)
         self.update_garrison_list()
         for pid, player in game.players.items():
             lands, forts = game.territory_count(pid)
-            self.stats[pid].config(text=f"플레이어 {pid}   병력 {player['troops']:,}명\n영토 {lands}곳 · 거점 {forts}/3 · 수입 +{sum(100 for row in game.board for t in row if t['owner']==pid and t['kind'] in ('base','fort'))}명",
+            self.stats[pid].config(text=f"{PLAYER_NAMES[pid]}   병력 {player['troops']:,}명\n영토 {lands}곳 · 거점 {forts}/3 · 수입 +{sum(100 for row in game.board for t in row if t['owner']==pid and t['kind'] in ('base','fort'))}명",
                                    fg="#72d4c5" if pid == 1 else "#ff9b88")
         player = game.players[game.current_player]
         march_maximum = player["troops"] // 100 * 100
@@ -1393,7 +1394,7 @@ class GameWindow:
             state="normal" if game.winner is None and (self.deployment_locked or player["skip"])
             and not self.animation_running else "disabled")
         self.surrender_button.config(
-            text=f"플레이어 {game.current_player} 항복",
+            text=f"{PLAYER_NAMES[game.current_player]} 항복",
             state="normal" if game.winner is None and not self.animation_running else "disabled")
         if self.transfer_mode and self.selected_source_tile is None:
             hint = "병력을 옮길 출발 영토를 선택하세요."

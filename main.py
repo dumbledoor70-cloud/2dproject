@@ -373,14 +373,16 @@ class GameWindow:
                  font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", pady=(3, 8))
         garrison_table = tk.Frame(garrison_panel, bg="#202e43")
         garrison_table.pack(fill="both", expand=True)
-        self.garrison_tree = ttk.Treeview(garrison_table, columns=("territory", "troops"),
+        self.garrison_tree = ttk.Treeview(garrison_table, columns=("territory", "troops", "total"),
                                           show="tree headings", height=22)
         self.garrison_tree.heading("#0", text="진영")
         self.garrison_tree.heading("territory", text="영토")
         self.garrison_tree.heading("troops", text="병사 수")
+        self.garrison_tree.heading("total", text="총 병력")
         self.garrison_tree.column("#0", width=55, minwidth=45, stretch=False, anchor="center")
-        self.garrison_tree.column("territory", width=170, minwidth=140, stretch=True)
-        self.garrison_tree.column("troops", width=80, minwidth=70, stretch=False, anchor="e")
+        self.garrison_tree.column("territory", width=145, minwidth=120, stretch=True)
+        self.garrison_tree.column("troops", width=70, minwidth=65, stretch=False, anchor="e")
+        self.garrison_tree.column("total", width=70, minwidth=65, stretch=False, anchor="e")
         garrison_scroll = ttk.Scrollbar(garrison_table, orient="vertical", command=self.garrison_tree.yview)
         self.garrison_tree.configure(yscrollcommand=garrison_scroll.set)
         self.garrison_tree.pack(side="left", fill="both", expand=True)
@@ -863,8 +865,12 @@ class GameWindow:
 
         for player_id in (1, 2):
             moving_amount = self.march.get() if player_id == self.game.current_player else self.game.players[player_id]["troops"]
+            total_troops = self.game.players[player_id]["troops"] + sum(
+                tile["garrison"] for row in self.game.board for tile in row
+                if tile["owner"] == player_id)
             moving_id = f"march-{player_id}"
-            items[moving_id] = (f"P{player_id}", ("플레이어와 함께 이동", f"{moving_amount:,}명"))
+            items[moving_id] = (f"P{player_id}",
+                                ("플레이어와 함께 이동", f"{moving_amount:,}명", f"{total_troops:,}명"))
             if player_id == self.game.current_player and (
                     self.deploy_to_march or (self.transfer_mode and self.transfer_to_player)):
                 select_item(moving_id)
@@ -876,7 +882,7 @@ class GameWindow:
                     item_id = f"territory-{player_id}-{row_index}-{column_index}"
                     if self.transfer_mode and self.selected_source_tile == (row_index, column_index):
                         territory = f"출발 · {territory}"
-                    items[item_id] = (f"P{player_id}", (territory, f"{tile['garrison']:,}명"))
+                    items[item_id] = (f"P{player_id}", (territory, f"{tile['garrison']:,}명", ""))
                     if player_id == self.game.current_player and self.selected_tile == (row_index, column_index):
                         select_item(item_id)
         wanted_ids = set(items)

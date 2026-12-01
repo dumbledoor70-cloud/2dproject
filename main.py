@@ -334,6 +334,7 @@ class GameWindow:
             1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
         }
+        (self.player_walk_sprites, self.soldier_walk_sprites) = self.load_walk_cycle_frames()
         self.canvas = tk.Canvas(self.game_frame, width=525, height=525 + self.board_top,
                                 highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
@@ -416,6 +417,28 @@ class GameWindow:
         self.build_start_screen()
         self.root.protocol("WM_DELETE_WINDOW", self.close_game)
         self.play_background_music("menu")
+
+    def load_walk_cycle_frames(self):
+        """걷기 스프라이트 시트에서 플레이어와 병사 프레임을 나눈다."""
+        self.walk_cycle_sheet = tk.PhotoImage(file=str(Path(__file__).with_name("walk_cycle.png")))
+
+        def frames_for_row(row, count):
+            frames = []
+            for column in range(count):
+                frame = tk.PhotoImage(width=64, height=80)
+                self.root.tk.call(
+                    str(frame), "copy", str(self.walk_cycle_sheet),
+                    "-from", column * 64, row * 80,
+                    (column + 1) * 64, (row + 1) * 80,
+                    "-to", 0, 0,
+                )
+                frames.append(frame)
+            return frames
+
+        return (
+            {1: frames_for_row(0, 5), 2: frames_for_row(1, 5)},
+            {1: frames_for_row(2, 5), 2: frames_for_row(3, 5)},
+        )
 
     def build_start_screen(self):
         """밝은 첫 화면에 게임 제목과 마주 보는 플레이어를 배치한다."""
@@ -679,8 +702,9 @@ class GameWindow:
                                               anchor="center", tags=("moving_soldier",))
         self.canvas.tag_raise(soldier_id)
         self.canvas.update_idletasks()
-        frame_count = max(18, movement["steps"] * 10)
-        frame_delay = 40
+        walk_frames = self.soldier_walk_sprites[movement["player_id"]]
+        frame_count = max(20, movement["steps"] * 16)
+        frame_delay = 45
         frame = 0
 
         def advance_frame():
@@ -692,6 +716,8 @@ class GameWindow:
             x = start_x + (end_x - start_x) * eased
             y = start_y + (end_y - start_y) * eased
             self.canvas.coords(soldier_id, x, y)
+            if frame % 3 == 0:
+                self.canvas.itemconfigure(soldier_id, image=walk_frames[(frame // 3) % len(walk_frames)])
             if frame < frame_count:
                 frame += 1
                 self.animation_after_id = self.root.after(frame_delay, advance_frame)
@@ -714,13 +740,14 @@ class GameWindow:
         start_y = self.board_top + margin + origin_row * cell + cell / 2 + 2
         end_x = margin + target_column * cell + cell / 2
         end_y = self.board_top + margin + target_row * cell + cell / 2 + 2
+        walk_frames = self.player_walk_sprites[movement["player_id"]]
         player_id = self.canvas.create_image(
-            start_x, start_y, image=self.player_sprites[movement["player_id"]],
+            start_x, start_y, image=walk_frames[0],
             anchor="center", tags=("moving_player",))
         self.canvas.tag_raise(player_id)
         self.canvas.update_idletasks()
-        frame_count = max(18, movement["steps"] * 10)
-        frame_delay = 40
+        frame_count = max(20, movement["steps"] * 16)
+        frame_delay = 45
         frame = 0
 
         def advance_frame():
@@ -732,6 +759,8 @@ class GameWindow:
             x = start_x + (end_x - start_x) * eased
             y = start_y + (end_y - start_y) * eased
             self.canvas.coords(player_id, x, y)
+            if frame % 3 == 0:
+                self.canvas.itemconfigure(player_id, image=walk_frames[(frame // 3) % len(walk_frames)])
             if frame < frame_count:
                 frame += 1
                 self.animation_after_id = self.root.after(frame_delay, advance_frame)

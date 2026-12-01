@@ -20,6 +20,7 @@ class UnRonCheonHa:
         self.current_player = 1
         self.winner = None
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
+        self.last_dice_roll = None
         self.last_player_movement = None
         self.players = {
             1: {"position": (0, 0), "troops": 700, "skip": False, "forts": 0},
@@ -142,6 +143,7 @@ class UnRonCheonHa:
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
         self.last_deployment = None
+        self.last_dice_roll = None
         self.last_player_movement = None
         player_id = self.current_player
         player = self.players[player_id]
@@ -154,6 +156,7 @@ class UnRonCheonHa:
             return "안개 때문에 이번 차례는 이동할 수 없습니다."
 
         dice = self.rng.randint(1, 6)
+        self.last_dice_roll = dice
         dr, dc = {"북": (-1, 0), "남": (1, 0), "동": (0, 1), "서": (0, -1)}[direction]
         r, c = player["position"]
         destination = (r + dr * dice, c + dc * dice)

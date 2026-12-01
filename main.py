@@ -13,6 +13,20 @@ except ImportError:
 BOARD_SIZE = 7
 MAX_TURNS = 40
 EFFECTS = ("안개", "보급", "전염병")
+PLAYER_KEY_BINDINGS = {
+    1: {
+        "w": ("direction", "북"), "d": ("direction", "동"),
+        "s": ("direction", "남"), "a": ("direction", "서"),
+        "space": ("move",), "q": ("deploy",), "e": ("transfer",),
+        "f": ("finish_deployment",), "r": ("new_game",),
+    },
+    2: {
+        "Up": ("direction", "북"), "Right": ("direction", "동"),
+        "Down": ("direction", "남"), "Left": ("direction", "서"),
+        "Return": ("move",), "o": ("deploy",), "p": ("transfer",),
+        "i": ("finish_deployment",), "BackSpace": ("new_game",),
+    },
+}
 
 
 class UnRonCheonHa:
@@ -417,8 +431,58 @@ class GameWindow:
         self.window_height = max(650, self.game_frame.winfo_reqheight())
         self.root.geometry(f"{self.window_width}x{self.window_height}")
         self.build_start_screen()
+        self.install_keyboard_controls()
         self.root.protocol("WM_DELETE_WINDOW", self.close_game)
         self.play_background_music("menu")
+
+    def install_keyboard_controls(self):
+        """모든 화면 위젯에서 플레이어별 키 입력을 먼저 처리한다."""
+        self.hotkey_tag = "UnRonCheonHaControls"
+        self.root.bind_class(self.hotkey_tag, "<KeyPress>", self.on_key_press)
+
+        def attach_hotkey_tag(widget):
+            tags = widget.bindtags()
+            if self.hotkey_tag not in tags:
+                widget.bindtags((self.hotkey_tag, *tags))
+            for child in widget.winfo_children():
+                attach_hotkey_tag(child)
+
+        attach_hotkey_tag(self.root)
+
+    def on_key_press(self, event):
+        """현재 차례 플레이어의 키보드 조작을 실행한다."""
+        if not self.game_frame.winfo_ismapped():
+            return None
+        key = event.keysym if event.keysym in ("Up", "Down", "Left", "Right", "Return", "BackSpace") else event.keysym.lower()
+        selected_player = None
+        action = None
+        for player_id, bindings in PLAYER_KEY_BINDINGS.items():
+            if key in bindings:
+                selected_player = player_id
+                action = bindings[key]
+                break
+        if action is None:
+            return None
+        if self.animation_running:
+            return "break"
+
+        command = action[0]
+        if command == "new_game":
+            self.new_game()
+            return "break"
+        if selected_player != self.game.current_player:
+            return "break"
+        if command == "direction":
+            self.direction.set(action[1])
+        elif command == "move":
+            self.on_move()
+        elif command == "deploy":
+            self.on_deploy()
+        elif command == "transfer":
+            self.toggle_transfer_mode()
+        elif command == "finish_deployment":
+            self.finish_deployment()
+        return "break"
 
     def load_walk_cycle_frames(self):
         """걷기 스프라이트 시트에서 플레이어와 병사 프레임을 나눈다."""
@@ -548,7 +612,7 @@ class GameWindow:
         dialog.configure(bg="#202e43")
         dialog.resizable(False, False)
         dialog.transient(self.root)
-        dialog.geometry("560x500")
+        dialog.geometry("600x730")
         tk.Label(dialog, text="게임 규칙", font=("맑은 고딕", 20, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(20, 10))
         rules = (
@@ -563,9 +627,22 @@ class GameWindow:
             "병력도 같으면 무승부입니다.\n\n"
             "7. 특수 칸 효과: 보급은 병력 100명을 더하고, 전염병은 100명을 줄이며, 안개는 다음 차례를 쉽니다."
         )
-        tk.Message(dialog, text=rules, width=510, justify="left",
+        tk.Message(dialog, text=rules, width=550, justify="left",
                    font=("맑은 고딕", 10), bg="#202e43", fg="white").pack(
-                       fill="both", expand=True, padx=24, pady=(0, 14))
+                       fill="x", padx=24, pady=(0, 8))
+        tk.Label(dialog, text="키보드 조작", font=("맑은 고딕", 15, "bold"),
+                 bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(6, 5))
+        controls = """플레이어 1 (WASD): 이동 방향 W/A/S/D · 주사위와 이동 Space
+병력 배치 Q · 영토 간 병력 이동 E · 배치 완료 F · 새 게임 R
+
+플레이어 2 (방향키): 이동 방향 ↑/←/↓/→ · 주사위와 이동 Enter
+병력 배치 O · 영토 간 병력 이동 P · 배치 완료 I · 새 게임 Backspace
+
+배치할 영토는 오른쪽 목록에서 선택하고, 병력 수는 입력 칸에서 조절하세요.
+영토 간 병력 이동은 출발지와 도착지를 선택한 뒤 배치 키를 누르면 됩니다."""
+        tk.Label(dialog, text=controls, justify="left", anchor="w", wraplength=550,
+                 font=("맑은 고딕", 10), bg="#2b3c53", fg="white", padx=12, pady=10).pack(
+                     fill="x", padx=24, pady=(0, 12))
         tk.Button(dialog, text="닫기", command=dialog.destroy,
                   font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white",
                   relief="flat", padx=18, pady=5).pack(anchor="e", padx=24, pady=(0, 18))

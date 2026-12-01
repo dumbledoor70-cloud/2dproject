@@ -4,6 +4,10 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
+try:
+    import winsound
+except ImportError:
+    winsound = None
 
 
 BOARD_SIZE = 7
@@ -291,6 +295,8 @@ class GameWindow:
     def __init__(self, root):
         self.root = root
         self.game = UnRonCheonHa()
+        self.music_enabled = True
+        self.music_scene = "menu"
         self.root.title("운론천하")
         self.root.configure(bg="#172233")
         self.root.resizable(False, False)
@@ -405,6 +411,8 @@ class GameWindow:
         self.window_height = max(650, self.game_frame.winfo_reqheight())
         self.root.geometry(f"{self.window_width}x{self.window_height}")
         self.build_start_screen()
+        self.root.protocol("WM_DELETE_WINDOW", self.close_game)
+        self.play_background_music("menu")
 
     def build_start_screen(self):
         """게임 제목과 시작 버튼이 있는 첫 화면을 구성한다."""
@@ -510,10 +518,41 @@ class GameWindow:
         """설정 화면의 선택을 게임 옵션에 반영한다."""
         self.animations_enabled = self.animation_setting_var.get()
 
+    def stop_background_music(self):
+        """현재 반복 재생 중인 배경 음악을 멈춘다."""
+        if winsound is not None:
+            try:
+                winsound.PlaySound(None, getattr(winsound, "SND_PURGE", 0))
+            except RuntimeError:
+                pass
+
+    def play_background_music(self, scene):
+        """화면 종류에 맞는 배경 음악을 반복 재생한다."""
+        self.music_scene = scene
+        if not self.music_enabled or winsound is None:
+            return
+        tracks = {"menu": "menu_theme.wav", "game": "game_theme.wav"}
+        filename = tracks.get(scene)
+        if filename is None:
+            return
+        self.stop_background_music()
+        track_path = Path(__file__).with_name(filename)
+        flags = winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP
+        try:
+            winsound.PlaySound(str(track_path), flags)
+        except RuntimeError:
+            pass
+
+    def close_game(self):
+        """창을 닫기 전에 배경 음악을 정지한다."""
+        self.stop_background_music()
+        self.root.destroy()
+
     def start_game(self):
         """시작 화면을 닫고 보드 화면을 보여준다."""
         self.start_frame.place_forget()
         self.game_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.play_background_music("game")
         self.render()
 
     def on_move(self):

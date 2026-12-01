@@ -20,6 +20,7 @@ class UnRonCheonHa:
         self.current_player = 1
         self.winner = None
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
+        self.last_player_movement = None
         self.players = {
             1: {"position": (0, 0), "troops": 700, "skip": False, "forts": 0},
             2: {"position": (6, 6), "troops": 800, "skip": False, "forts": 0},
@@ -100,6 +101,7 @@ class UnRonCheonHa:
         if self.winner is not None:
             return "게임이 이미 끝났습니다."
         self.last_deployment = None
+        self.last_player_movement = None
         player_id = self.current_player
         player = self.players[player_id]
         if direction not in ("북", "남", "동", "서"):
@@ -162,6 +164,13 @@ class UnRonCheonHa:
         if forts >= 2:
             self.winner = player_id
             result += f" 거점 2곳을 확보해 플레이어 {player_id} 승리!"
+        self.last_player_movement = {
+            "player_id": player_id,
+            "origin": (r, c),
+            "destination": destination,
+            "steps": abs(destination[0] - r) + abs(destination[1] - c),
+            "march": march,
+        }
         return result
 
     def advance_turn(self):
@@ -356,6 +365,12 @@ class GameWindow:
             self.render()
             return
         game.last_message = result
+        movement = game.last_player_movement
+        if movement and movement["march"] > 0:
+            self.animation_running = True
+            self.render()
+            self.animate_soldier(movement, self.complete_turn)
+            return
         self.complete_turn()
 
     def animate_soldier(self, movement, on_complete):
@@ -514,14 +529,8 @@ class GameWindow:
                 return
             self.march.set(amount)
             self.deployments_this_turn += 1
-            origin = (0, 0) if player_id == 1 else (BOARD_SIZE - 1, BOARD_SIZE - 1)
-            destination = player["position"]
-            deployment = {"player_id": player_id, "origin": origin, "destination": destination,
-                          "steps": max(1, abs(destination[0] - origin[0]) + abs(destination[1] - origin[1]))}
             self.game.last_message = f"플레이어와 함께 이동할 병력을 {amount}명으로 정했습니다."
-            self.animation_running = True
             self.render()
-            self.animate_soldier(deployment, self.finish_deployment_animation)
             return
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
         deployment = self.game.last_deployment

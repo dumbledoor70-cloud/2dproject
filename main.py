@@ -396,8 +396,6 @@ class GameWindow:
                                      font=(GAMEPLAY_FONT, 11, "bold"), bg="#d9ae55", fg="#172233",
                                      relief="flat", pady=9, cursor="hand2")
         self.move_button.pack(fill="x", pady=(16, 10))
-        tk.Label(panel, text="칸 안내\n◆ 본성   ★ 거점\n안 안개   + 보급   전 전염병",
-                 justify="left", font=(GAMEPLAY_FONT, 9), bg="#202e43", fg="#afbdd0").pack(anchor="w")
         self.surrender_button = tk.Button(panel, text="플레이어 1 항복", command=self.surrender,
                                           font=(GAMEPLAY_FONT, 10, "bold"), bg="#934d4b",
                                           fg="white", activebackground="#b85d58",

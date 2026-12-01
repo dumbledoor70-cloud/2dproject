@@ -509,7 +509,7 @@ class GameWindow:
             player_id = self.game.current_player
             player = self.game.players[player_id]
             if amount > player["troops"]:
-                self.game.last_message = "장수와 이동할 병력은 현재 보유 병력 이내로 정하세요."
+                self.game.last_message = "플레이어와 함께 이동할 병력은 현재 보유 병력 이내로 정하세요."
                 self.render()
                 return
             self.march.set(amount)

@@ -286,6 +286,8 @@ class GameWindow:
         self.deploy_amount = tk.IntVar(value=100)
         self.deployments_this_turn = 0
         self.selected_tile = None
+        self.selected_source_tile = None
+        self.transfer_mode = False
         self.deploy_to_march = False
         self.deployment_locked = False
         self.animation_running = False
@@ -324,6 +326,9 @@ class GameWindow:
         self.deploy_button = tk.Button(panel, text="선택한 영토에 병력 배치", command=self.on_deploy,
                                        font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white", relief="flat", pady=6)
         self.deploy_button.pack(fill="x", pady=(5, 3))
+        self.transfer_button = tk.Button(panel, text="영토 간 병력 이동", command=self.toggle_transfer_mode,
+                                         font=("맑은 고딕", 10, "bold"), bg="#496078", fg="white", relief="flat", pady=6)
+        self.transfer_button.pack(fill="x", pady=(0, 4))
         self.finish_deployment_button = tk.Button(panel, text="배치 완료 · 방향 선택", command=self.finish_deployment,
                                                   font=("맑은 고딕", 10, "bold"), bg="#247d77", fg="white", relief="flat", pady=6)
         self.finish_deployment_button.pack(fill="x", pady=(0, 4))
@@ -462,9 +467,13 @@ class GameWindow:
         if game.current_player != previous_player:
             self.deployment_locked = False
             self.selected_tile = None
+            self.selected_source_tile = None
+            self.transfer_mode = False
             self.deploy_to_march = False
             self.march.set(0)
             self.deployments_this_turn = 0
+            self.deploy_button.config(text="선택한 영토에 병력 배치")
+            self.transfer_button.config(text="영토 간 병력 이동")
         self.animation_running = False
         self.render()
         if game.winner is not None:
@@ -490,8 +499,49 @@ class GameWindow:
             self.game.last_message = "병력은 자신의 영토에만 배치할 수 있습니다."
             self.render()
             return
+        if self.transfer_mode:
+            position = (row, column)
+            if self.selected_source_tile is None:
+                self.select_transfer_source(position)
+                return
+            if position == self.selected_source_tile:
+                self.game.last_message = "출발지와 다른 영토를 도착지로 선택하세요."
+                self.render()
+                return
         self.selected_tile = (row, column)
         self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 자신의 영토")
+        self.render()
+
+    def toggle_transfer_mode(self):
+        """영토 사이 병력 이동 모드를 켜거나 취소한다."""
+        if self.deployment_locked or self.animation_running:
+            return
+        self.transfer_mode = not self.transfer_mode
+        self.selected_source_tile = None
+        self.selected_tile = None
+        self.deploy_to_march = False
+        if self.transfer_mode:
+            self.deploy_button.config(text="선택 영토로 병력 이동")
+            self.transfer_button.config(text="병력 이동 취소")
+            self.game.last_message = "병력을 뺄 출발 영토를 선택하세요."
+        else:
+            self.deploy_button.config(text="선택한 영토에 병력 배치")
+            self.transfer_button.config(text="영토 간 병력 이동")
+            self.game.last_message = "영토 간 병력 이동을 취소했습니다."
+        self.render()
+
+    def select_transfer_source(self, position):
+        """영토 이동에 사용할 출발 영토와 이동 가능 병력을 지정한다."""
+        garrison = self.game.board[position[0]][position[1]]["garrison"]
+        if garrison < 100:
+            self.game.last_message = "출발 영토에 이동할 병력이 없습니다."
+            self.render()
+            return
+        self.selected_source_tile = position
+        self.selected_tile = None
+        amount = min(max(100, int(self.deploy_amount.get())), garrison // 100 * 100)
+        self.deploy_amount.set(amount)
+        self.game.last_message = "병력을 옮길 도착 영토를 선택하고 이동 병력을 정하세요."
         self.render()
 
     def on_garrison_select(self, _event=None):
@@ -499,7 +549,7 @@ class GameWindow:
         selection = self.garrison_tree.selection()
         if not selection:
             return
-        parts = selection[0].split("-")
+        parts = selection[-1].split("-")
         if parts[0] == "march" and len(parts) == 2:
             player_id = int(parts[1])
             if player_id != self.game.current_player:
@@ -508,6 +558,10 @@ class GameWindow:
                 self.deploy_hint.config(text="현재 차례 진영의 이동 부대를 선택하세요.")
                 return
             self.selected_tile = None
+            self.selected_source_tile = None
+            self.transfer_mode = False
+            self.deploy_button.config(text="선택한 영토에 병력 배치")
+            self.transfer_button.config(text="영토 간 병력 이동")
             self.deploy_to_march = True
             available = self.game.players[player_id]["troops"]
             amount = min(self.march.get(), available)
@@ -526,7 +580,20 @@ class GameWindow:
             self.deploy_to_march = False
             self.deploy_hint.config(text="현재 차례 진영의 영토를 선택하세요.")
             return
-        self.selected_tile = (row, column)
+        position = (row, column)
+        if self.transfer_mode:
+            if self.selected_source_tile is None:
+                self.select_transfer_source(position)
+                return
+            if position == self.selected_source_tile:
+                self.game.last_message = "출발지와 다른 영토를 도착지로 선택하세요."
+                self.render()
+                return
+            self.selected_tile = position
+            self.game.last_message = "이동 병력을 입력한 뒤 ‘선택 영토로 병력 이동’을 누르세요."
+            self.render()
+            return
+        self.selected_tile = position
         self.deploy_to_march = False
         self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 병력을 배치할 수 있습니다.")
 
@@ -547,7 +614,7 @@ class GameWindow:
             self.garrison_tree.set(item_id, "troops", f"{amount:,}명")
 
     def on_deploy(self):
-        """선택한 영토로 현재 병력 일부를 옮긴다."""
+        """예비 병력을 배치하거나 영토 사이의 병력을 이동한다."""
         if self.deployment_locked or self.animation_running:
             return
         try:
@@ -568,12 +635,29 @@ class GameWindow:
             self.game.last_message = f"플레이어와 함께 이동할 병력을 {amount}명으로 정했습니다."
             self.render()
             return
+        if self.transfer_mode:
+            if self.selected_source_tile is None or self.selected_tile is None:
+                self.game.last_message = "출발 영토와 도착 영토를 차례로 선택하세요."
+                self.render()
+                return
+            self.game.last_message = self.game.transfer_garrison(
+                self.selected_source_tile, self.selected_tile, amount)
+            deployment = self.game.last_deployment
+            if deployment:
+                self.deployments_this_turn += 1
+                self.animation_running = True
+                self.hidden_garrison = {deployment["origin"], deployment["destination"]}
+                self.render()
+                self.animate_soldier(deployment, self.finish_deployment_animation)
+                return
+            self.render()
+            return
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
         deployment = self.game.last_deployment
         if deployment:
             self.deployments_this_turn += 1
             self.animation_running = True
-            self.hidden_garrison = deployment["destination"]
+            self.hidden_garrison = {deployment["destination"]}
             self.render()
             self.animate_soldier(deployment, self.finish_deployment_animation)
             return
@@ -601,8 +685,12 @@ class GameWindow:
         self.deploy_amount.set(100)
         self.deployments_this_turn = 0
         self.selected_tile = None
+        self.selected_source_tile = None
+        self.transfer_mode = False
         self.deploy_to_march = False
         self.deployment_locked = False
+        self.deploy_button.config(text="선택한 영토에 병력 배치")
+        self.transfer_button.config(text="영토 간 병력 이동")
         self.move_button.config(state="normal")
         self.render()
 
@@ -660,7 +748,7 @@ class GameWindow:
                                                  image=self.player_sprites[pid], anchor="center")
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
-                if tile["garrison"] > 0 and self.hidden_garrison != (r, c):
+                if tile["garrison"] > 0 and (self.hidden_garrison is None or (r, c) not in self.hidden_garrison):
                     x, y = margin + c * cell, margin + r * cell
                     self.canvas.create_image(x + cell - 30, y + cell - 34,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",
@@ -675,18 +763,34 @@ class GameWindow:
                                    fg="#72d4c5" if pid == 1 else "#ff9b88")
         player = game.players[game.current_player]
         maximum = player["troops"] // 100 * 100
+        if self.transfer_mode and self.selected_source_tile is not None:
+            source = self.game.board[self.selected_source_tile[0]][self.selected_source_tile[1]]
+            maximum = source["garrison"] // 100 * 100
         self.march_spin.config(to=maximum, state="normal" if self.deployment_locked and not self.animation_running else "disabled")
         if self.march.get() > maximum:
             self.march.set(maximum)
-        self.deploy_spin.config(to=max(100, maximum), state="normal" if not self.deployment_locked and not self.animation_running and maximum >= 100 and not player["skip"] else "disabled")
-        self.deploy_button.config(state="normal" if not self.deployment_locked and not self.animation_running and maximum >= 100 and not player["skip"] else "disabled")
+        can_deploy = player["troops"] >= 100
+        if self.transfer_mode:
+            can_deploy = (self.selected_source_tile is not None and self.selected_tile is not None
+                          and maximum >= 100)
+        self.deploy_spin.config(to=max(100, maximum), state="normal" if not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
+        self.deploy_button.config(state="normal" if not self.deployment_locked and not self.animation_running and can_deploy and not player["skip"] else "disabled")
+        self.transfer_button.config(state="normal" if not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         self.finish_deployment_button.config(state="normal" if not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         for button in self.direction_buttons:
             button.config(state="normal" if self.deployment_locked and not self.animation_running else "disabled")
         self.move_button.config(state="normal" if (self.deployment_locked or player["skip"]) and not self.animation_running else "disabled")
         self.new_game_button.config(state="disabled" if self.animation_running else "normal")
-        hint = (f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 이번 턴 {self.deployments_this_turn}회 배치 · 추가 배치 가능"
-                if self.selected_tile else "자신의 영토를 클릭하세요. 배치 완료 전까지 여러 번 배치할 수 있습니다.")
+        if self.transfer_mode and self.selected_source_tile is None:
+            hint = "병력을 옮길 출발 영토를 선택하세요."
+        elif self.transfer_mode and self.selected_tile is None:
+            hint = f"출발지: {self.selected_source_tile[0] + 1}행 {self.selected_source_tile[1] + 1}열 · 도착 영토를 선택하세요."
+        elif self.transfer_mode:
+            hint = (f"{self.selected_source_tile[0] + 1}행 {self.selected_source_tile[1] + 1}열에서 "
+                    f"{self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열로 병력을 옮깁니다.")
+        else:
+            hint = (f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 이번 턴 {self.deployments_this_turn}회 배치 · 추가 배치 가능"
+                    if self.selected_tile else "자신의 영토를 클릭하세요. 배치 완료 전까지 여러 번 배치할 수 있습니다.")
         self.deploy_hint.config(text=hint)
 
 

@@ -245,6 +245,7 @@ class GameWindow:
         self.deploy_amount = tk.IntVar(value=100)
         self.deployments_this_turn = 0
         self.selected_tile = None
+        self.deploy_to_march = False
         self.deployment_locked = False
         self.animation_running = False
         self.animation_after_id = None
@@ -409,6 +410,8 @@ class GameWindow:
         if game.current_player != previous_player:
             self.deployment_locked = False
             self.selected_tile = None
+            self.deploy_to_march = False
+            self.march.set(0)
             self.deployments_this_turn = 0
         self.animation_running = False
         self.render()
@@ -445,14 +448,27 @@ class GameWindow:
         if not selection:
             return
         parts = selection[0].split("-")
+        if parts[0] == "march" and len(parts) == 2:
+            player_id = int(parts[1])
+            if player_id != self.game.current_player:
+                self.selected_tile = None
+                self.deploy_to_march = False
+                self.deploy_hint.config(text="현재 차례 진영의 이동 부대를 선택하세요.")
+                return
+            self.selected_tile = None
+            self.deploy_to_march = True
+            self.deploy_hint.config(text="장수와 함께 이동할 병력 수를 선택하세요.")
+            return
         if len(parts) != 4 or parts[0] != "territory":
             return
         player_id, row, column = map(int, parts[1:])
         if player_id != self.game.current_player:
             self.selected_tile = None
+            self.deploy_to_march = False
             self.deploy_hint.config(text="현재 차례 진영의 영토를 선택하세요.")
             return
         self.selected_tile = (row, column)
+        self.deploy_to_march = False
         self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 병력을 배치할 수 있습니다.")
 
     def on_deploy(self):
@@ -464,6 +480,24 @@ class GameWindow:
         except (ValueError, tk.TclError):
             self.game.last_message = "배치 병력을 100명 단위로 입력하세요."
             self.render()
+            return
+        if self.deploy_to_march:
+            player_id = self.game.current_player
+            player = self.game.players[player_id]
+            if amount > player["troops"]:
+                self.game.last_message = "장수와 이동할 병력은 현재 보유 병력 이내로 정하세요."
+                self.render()
+                return
+            self.march.set(amount)
+            self.deployments_this_turn += 1
+            origin = (0, 0) if player_id == 1 else (BOARD_SIZE - 1, BOARD_SIZE - 1)
+            destination = player["position"]
+            deployment = {"player_id": player_id, "origin": origin, "destination": destination,
+                          "steps": max(1, abs(destination[0] - origin[0]) + abs(destination[1] - origin[1]))}
+            self.game.last_message = f"장수와 함께 이동할 병력을 {amount}명으로 정했습니다."
+            self.animation_running = True
+            self.render()
+            self.animate_soldier(deployment, self.finish_deployment_animation)
             return
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
         deployment = self.game.last_deployment
@@ -498,6 +532,7 @@ class GameWindow:
         self.deploy_amount.set(100)
         self.deployments_this_turn = 0
         self.selected_tile = None
+        self.deploy_to_march = False
         self.deployment_locked = False
         self.move_button.config(state="normal")
         self.render()
@@ -508,6 +543,13 @@ class GameWindow:
             self.garrison_tree.delete(item)
         kind_names = {"base": "영지", "fort": "거점", "land": "일반 영토"}
         for player_id in (1, 2):
+            moving_amount = self.march.get() if player_id == self.game.current_player else self.game.players[player_id]["troops"]
+            moving_id = f"march-{player_id}"
+            self.garrison_tree.insert("", "end", iid=moving_id, text=f"P{player_id}",
+                                      values=("장수와 함께 이동", f"{moving_amount:,}명"),
+                                      tags=(f"player{player_id}",))
+            if player_id == self.game.current_player and self.deploy_to_march:
+                self.garrison_tree.selection_set(moving_id)
             for row_index, row in enumerate(self.game.board):
                 for column_index, tile in enumerate(row):
                     if tile["owner"] != player_id:

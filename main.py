@@ -294,6 +294,8 @@ class GameWindow:
         self.deploy_to_march = False
         self.deployment_locked = False
         self.animation_running = False
+        self.animations_enabled = True
+        self.animation_setting_var = tk.BooleanVar(value=True)
         self.animation_after_id = None
         self.hidden_garrison = None
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
@@ -408,8 +410,38 @@ class GameWindow:
                                 fg="#172233", activebackground="#f0c96f",
                                 activeforeground="#172233", relief="flat", cursor="hand2")
         canvas.create_window(660, 385, window=play_button, width=250, height=66)
+        settings_button = tk.Button(self.start_frame, text="⚙ 설정", command=self.open_settings,
+                                    font=("맑은 고딕", 11, "bold"), bg="#263951",
+                                    fg="#f5d58a", activebackground="#344963",
+                                    activeforeground="white", relief="flat", cursor="hand2")
+        canvas.create_window(1175, 43, window=settings_button, width=118, height=38)
         canvas.create_text(660, 465, text="2인용 턴제 전략 보드게임",
                            fill="#8292a9", font=("맑은 고딕", 11))
+
+    def open_settings(self):
+        """병사 이동 애니메이션 설정 창을 연다."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("운론천하 설정")
+        dialog.configure(bg="#202e43")
+        dialog.resizable(False, False)
+        dialog.transient(self.root)
+        dialog.geometry("380x230")
+        tk.Label(dialog, text="게임 설정", font=("맑은 고딕", 18, "bold"),
+                 bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(22, 12))
+        tk.Checkbutton(dialog, text="병사 이동 애니메이션 사용",
+                       variable=self.animation_setting_var, command=self.apply_settings,
+                       font=("맑은 고딕", 11), bg="#202e43", fg="white",
+                       activebackground="#202e43", activeforeground="white",
+                       selectcolor="#344963").pack(anchor="w", padx=24)
+        tk.Label(dialog, text="끄면 병력 배치와 이동 애니메이션을 생략합니다.",
+                 font=("맑은 고딕", 9), bg="#202e43", fg="#afbdd0").pack(anchor="w", padx=24, pady=(8, 20))
+        tk.Button(dialog, text="닫기", command=dialog.destroy,
+                  font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white",
+                  relief="flat", padx=18, pady=5).pack(anchor="e", padx=24)
+
+    def apply_settings(self):
+        """설정 화면의 선택을 게임 옵션에 반영한다."""
+        self.animations_enabled = self.animation_setting_var.get()
 
     def start_game(self):
         """시작 화면을 닫고 보드 화면을 보여준다."""
@@ -454,6 +486,9 @@ class GameWindow:
 
     def animate_soldier(self, movement, on_complete):
         """병력 배치 경로를 따라 병사 스프라이트를 움직인다."""
+        if not self.animations_enabled:
+            on_complete()
+            return
         cell, margin = 72.15, 10.5
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]

@@ -343,12 +343,12 @@ class GameWindow:
         self.dice_frames = self.load_dice_frames()
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
         self.player_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(6, 6),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(6, 6),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(10, 10),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(10, 10),
         }
         self.soldier_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(7, 7),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(7, 7),
         }
         self.board_tile_sprites = self.load_board_tile_sprites()
         (self.player_walk_sprites, self.soldier_walk_sprites) = self.load_walk_cycle_frames()
@@ -519,7 +519,7 @@ class GameWindow:
                     (column + 1) * 64, (row + 1) * 80,
                     "-to", 0, 0,
                 )
-                frames.append(frame)
+                frames.append(frame.subsample(2, 2))
             return frames
 
         return (

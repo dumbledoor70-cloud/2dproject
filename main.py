@@ -243,6 +243,7 @@ class GameWindow:
         self.direction = tk.StringVar(value="동")
         self.march = tk.IntVar(value=0)
         self.deploy_amount = tk.IntVar(value=100)
+        self.deployments_this_turn = 0
         self.selected_tile = None
         self.deployment_locked = False
         self.animation_running = False
@@ -408,6 +409,7 @@ class GameWindow:
         if game.current_player != previous_player:
             self.deployment_locked = False
             self.selected_tile = None
+            self.deployments_this_turn = 0
         self.animation_running = False
         self.render()
         if game.winner is not None:
@@ -450,6 +452,7 @@ class GameWindow:
         self.game.last_message = self.game.deploy(self.selected_tile, amount)
         deployment = self.game.last_deployment
         if deployment:
+            self.deployments_this_turn += 1
             self.animation_running = True
             self.hidden_garrison = deployment["destination"]
             self.render()
@@ -477,6 +480,7 @@ class GameWindow:
         self.direction.set("동")
         self.march.set(0)
         self.deploy_amount.set(100)
+        self.deployments_this_turn = 0
         self.selected_tile = None
         self.deployment_locked = False
         self.move_button.config(state="normal")
@@ -551,8 +555,9 @@ class GameWindow:
             button.config(state="normal" if self.deployment_locked and not self.animation_running else "disabled")
         self.move_button.config(state="normal" if (self.deployment_locked or player["skip"]) and not self.animation_running else "disabled")
         self.new_game_button.config(state="disabled" if self.animation_running else "normal")
-        self.deploy_hint.config(text=(f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 자신의 영토"
-                                     if self.selected_tile else "보드에서 자신의 영토를 클릭하세요."))
+        hint = (f"선택: {self.selected_tile[0] + 1}행 {self.selected_tile[1] + 1}열 · 이번 턴 {self.deployments_this_turn}회 배치 · 추가 배치 가능"
+                if self.selected_tile else "자신의 영토를 클릭하세요. 배치 완료 전까지 여러 번 배치할 수 있습니다.")
+        self.deploy_hint.config(text=hint)
 
 
 def main():

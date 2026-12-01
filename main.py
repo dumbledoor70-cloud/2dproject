@@ -379,43 +379,60 @@ class GameWindow:
         self.garrison_tree.bind("<<TreeviewSelect>>", self.on_garrison_select)
         self.deploy_amount.trace_add("write", self.on_deploy_amount_change)
         self.render()
+        self.root.update_idletasks()
+        self.window_width = max(1320, self.game_frame.winfo_reqwidth())
+        self.window_height = max(650, self.game_frame.winfo_reqheight())
+        self.root.geometry(f"{self.window_width}x{self.window_height}")
         self.build_start_screen()
 
     def build_start_screen(self):
         """게임 제목과 시작 버튼이 있는 첫 화면을 구성한다."""
         self.start_frame = tk.Frame(self.root, bg="#111b2c")
         self.start_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.start_canvas = tk.Canvas(self.start_frame, width=1320, height=650,
+        self.start_canvas = tk.Canvas(self.start_frame, width=self.window_width, height=self.window_height,
                                       bg="#111b2c", highlightthickness=0)
         self.start_canvas.pack(fill="both", expand=True)
         canvas = self.start_canvas
+        center_x = self.window_width / 2
+        center_y = self.window_height / 2
 
-        for x in range(0, 1320, 66):
-            canvas.create_line(x, 0, x, 650, fill="#1a2940", width=1)
-        for y in range(0, 650, 66):
-            canvas.create_line(0, y, 1320, y, fill="#1a2940", width=1)
-        canvas.create_rectangle(80, 95, 1240, 555, outline="#344763", width=2)
-        canvas.create_rectangle(92, 107, 1228, 543, outline="#263951", width=1)
-        for x, y in ((175, 175), (1145, 165), (220, 495), (1090, 480), (660, 255)):
+        for x in range(0, self.window_width, 66):
+            canvas.create_line(x, 0, x, self.window_height, fill="#1a2940", width=1)
+        for y in range(0, self.window_height, 66):
+            canvas.create_line(0, y, self.window_width, y, fill="#1a2940", width=1)
+        canvas.create_rectangle(80, 95, self.window_width - 80, self.window_height - 95,
+                                outline="#344763", width=2)
+        canvas.create_rectangle(92, 107, self.window_width - 92, self.window_height - 107,
+                                outline="#263951", width=1)
+        for x, y in ((175, 175), (self.window_width - 175, 165),
+                     (220, self.window_height - 155),
+                     (self.window_width - 230, self.window_height - 170),
+                     (center_x, center_y - 120)):
             canvas.create_text(x, y, text="✦", fill="#d9ae55", font=("맑은 고딕", 16, "bold"))
-        canvas.create_text(660, 165, text="운 론 천 하", fill="#070d17",
+        canvas.create_text(center_x + 4, center_y - 210, text="운 론 천 하", fill="#070d17",
                            font=("맑은 고딕", 54, "bold"))
-        canvas.create_text(656, 159, text="운 론 천 하", fill="#f5d58a",
+        canvas.create_text(center_x, center_y - 216, text="운 론 천 하", fill="#f5d58a",
                            font=("맑은 고딕", 54, "bold"))
-        canvas.create_line(420, 215, 900, 215, fill="#b48b45", width=2)
-        canvas.create_text(660, 245, text="영토를 넓히고, 천하를 차지하라",
+        canvas.create_line(center_x - 240, center_y - 160, center_x + 240, center_y - 160,
+                           fill="#b48b45", width=2)
+        canvas.create_text(center_x, center_y - 130, text="영토를 넓히고, 천하를 차지하라",
                            fill="#c0cddd", font=("맑은 고딕", 17))
         play_button = tk.Button(self.start_frame, text="PLAY", command=self.start_game,
                                 font=("맑은 고딕", 20, "bold"), bg="#d9ae55",
                                 fg="#172233", activebackground="#f0c96f",
                                 activeforeground="#172233", relief="flat", cursor="hand2")
-        canvas.create_window(660, 385, window=play_button, width=250, height=66)
+        canvas.create_window(center_x, center_y + 50, window=play_button, width=250, height=66)
         settings_button = tk.Button(self.start_frame, text="⚙ 설정", command=self.open_settings,
                                     font=("맑은 고딕", 11, "bold"), bg="#263951",
                                     fg="#f5d58a", activebackground="#344963",
                                     activeforeground="white", relief="flat", cursor="hand2")
-        canvas.create_window(1175, 43, window=settings_button, width=118, height=38)
-        canvas.create_text(660, 465, text="2인용 턴제 전략 보드게임",
+        canvas.create_window(self.window_width - 145, 43, window=settings_button, width=118, height=38)
+        rules_button = tk.Button(self.start_frame, text="게임 규칙", command=self.open_rules,
+                                 font=("맑은 고딕", 11, "bold"), bg="#263951",
+                                 fg="#f5d58a", activebackground="#344963",
+                                 activeforeground="white", relief="flat", cursor="hand2")
+        canvas.create_window(self.window_width - 145, 91, window=rules_button, width=118, height=38)
+        canvas.create_text(center_x, center_y + 132, text="2인용 턴제 전략 보드게임",
                            fill="#8292a9", font=("맑은 고딕", 11))
 
     def open_settings(self):
@@ -438,6 +455,35 @@ class GameWindow:
         tk.Button(dialog, text="닫기", command=dialog.destroy,
                   font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white",
                   relief="flat", padx=18, pady=5).pack(anchor="e", padx=24)
+
+    def open_rules(self):
+        """게임의 기본 진행과 승리 조건을 안내한다."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("운론천하 게임 규칙")
+        dialog.configure(bg="#202e43")
+        dialog.resizable(False, False)
+        dialog.transient(self.root)
+        dialog.geometry("560x500")
+        tk.Label(dialog, text="게임 규칙", font=("맑은 고딕", 20, "bold"),
+                 bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(20, 10))
+        rules = (
+            "1. 각 플레이어는 본성에서 시작합니다. 첫 병력은 P1 700명, P2 800명입니다.\n\n"
+            "2. 방향을 정하기 전에 예비 병력을 자기 영토에 배치하거나 플레이어와 함께 출정할 병력을 정할 수 있습니다. "
+            "이미 영토에 배치한 병력은 다른 자기 영토로 이동할 수 있습니다.\n\n"
+            "3. 북·남·동·서 중 한 방향을 고르면 주사위 눈만큼 이동합니다. 보드 밖으로 나가는 이동은 실패합니다.\n\n"
+            "4. 빈 영토에 도착하면 차지합니다. 적 영토는 출정 병력이 수비 병력보다 많아야 차지할 수 있으며, "
+            "수비 중인 플레이어의 병력도 방어에 포함됩니다.\n\n"
+            "5. 적 본성을 차지하거나 거점 2곳을 확보하면 즉시 승리합니다. 본성과 거점은 차례마다 병력 100명을 보급합니다.\n\n"
+            "6. 40턴까지 승부가 나지 않으면 영토가 더 많은 플레이어가 승리합니다. 영토 수가 같으면 남은 병력을 비교하며, "
+            "병력도 같으면 무승부입니다.\n\n"
+            "7. 특수 칸 효과: 보급은 병력 100명을 더하고, 전염병은 100명을 줄이며, 안개는 다음 차례를 쉽니다."
+        )
+        tk.Message(dialog, text=rules, width=510, justify="left",
+                   font=("맑은 고딕", 10), bg="#202e43", fg="white").pack(
+                       fill="both", expand=True, padx=24, pady=(0, 14))
+        tk.Button(dialog, text="닫기", command=dialog.destroy,
+                  font=("맑은 고딕", 10, "bold"), bg="#344963", fg="white",
+                  relief="flat", padx=18, pady=5).pack(anchor="e", padx=24, pady=(0, 18))
 
     def apply_settings(self):
         """설정 화면의 선택을 게임 옵션에 반영한다."""

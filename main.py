@@ -41,6 +41,7 @@ class UnRonCheonHa:
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
         self.last_dice_roll = None
         self.last_player_movement = None
+        self.last_board_events = []
         self.players = {
             1: {"position": (0, 0), "troops": 700, "skip": False, "forts": 0},
             2: {"position": (6, 6), "troops": 800, "skip": False, "forts": 0},
@@ -164,6 +165,7 @@ class UnRonCheonHa:
         self.last_deployment = None
         self.last_dice_roll = None
         self.last_player_movement = None
+        self.last_board_events = []
         player_id = self.current_player
         player = self.players[player_id]
         if direction not in ("북", "남", "동", "서"):
@@ -182,10 +184,12 @@ class UnRonCheonHa:
         r, c = player["position"]
         destination = (r + dr * dice, c + dc * dice)
         if not (0 <= destination[0] < BOARD_SIZE and 0 <= destination[1] < BOARD_SIZE):
+            self.last_board_events.append("보드 끝이라 이동할 수 없습니다!")
             return f"주사위 {dice} · 남은 칸보다 커서 이동하지 못했습니다."
 
         source = self.board[r][c]
         target = self.board[destination[0]][destination[1]]
+        previous_owner = target["owner"]
         force = march
         if target["owner"] not in (0, player_id):
             defender_id = 3 - player_id
@@ -193,6 +197,7 @@ class UnRonCheonHa:
             if self.players[defender_id]["position"] == destination:
                 defense += self.players[defender_id]["troops"]
             if force <= defense:
+                self.last_board_events.append("수비 병력에게 막혔습니다!")
                 return f"주사위 {dice} · 수비 병력 {defense}명에게 막혔습니다."
             force -= defense
             target["garrison"] = 0
@@ -210,15 +215,25 @@ class UnRonCheonHa:
         player["troops"] = force
         result = f"주사위 {dice} · {direction}으로 이동했습니다."
         effect = target["effect"]
+        if previous_owner != player_id:
+            if target["kind"] == "fort":
+                self.last_board_events.append(f"플레이어 {player_id} 거점 점령!")
+            elif target["kind"] == "base":
+                self.last_board_events.append(f"플레이어 {player_id} 본성 함락!")
+            else:
+                self.last_board_events.append(f"플레이어 {player_id} 영토 점령!")
         if effect == "보급":
             player["troops"] += 100
             result += " 보급 +100명."
+            self.last_board_events.append("보급품 획득!")
         elif effect == "전염병":
             player["troops"] = max(0, player["troops"] - 100)
             result += " 전염병 -100명."
+            self.last_board_events.append("전염병 발발!")
         elif effect == "안개":
             player["skip"] = True
             result += " 안개에 갇혀 다음 차례를 쉽니다."
+            self.last_board_events.append("안개 발동!")
         target["effect"] = None
 
         own_base = (0, 0) if player_id == 1 else (6, 6)

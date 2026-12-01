@@ -549,7 +549,9 @@ class GameWindow:
         selection = self.garrison_tree.selection()
         if not selection:
             return
-        parts = selection[-1].split("-")
+        focused_item = self.garrison_tree.focus()
+        selected_item = focused_item if focused_item in selection else selection[-1]
+        parts = selected_item.split("-")
         if parts[0] == "march" and len(parts) == 2:
             player_id = int(parts[1])
             if player_id != self.game.current_player:
@@ -569,7 +571,7 @@ class GameWindow:
                 amount = available // 100 * 100
             self.deploy_amount.set(amount)
             self.march.set(amount)
-            self.garrison_tree.set(selection[0], "troops", f"{amount:,}명")
+            self.garrison_tree.set(selected_item, "troops", f"{amount:,}명")
             self.deploy_hint.config(text="플레이어와 이동할 병력 수를 설정한 뒤 배치 버튼을 누르세요.")
             return
         if len(parts) != 4 or parts[0] != "territory":
@@ -696,28 +698,40 @@ class GameWindow:
 
     def update_garrison_list(self):
         """진영별 소유 영토와 영토마다 배치된 병력을 목록에 갱신한다."""
-        for item in self.garrison_tree.get_children():
-            self.garrison_tree.delete(item)
         kind_names = {"base": "영지", "fort": "거점", "land": "일반 영토"}
+        items = {}
+        def select_item(item_id):
+            if self.garrison_tree.selection() != (item_id,):
+                self.garrison_tree.selection_set(item_id)
+
         for player_id in (1, 2):
             moving_amount = self.march.get() if player_id == self.game.current_player else self.game.players[player_id]["troops"]
             moving_id = f"march-{player_id}"
-            self.garrison_tree.insert("", "end", iid=moving_id, text=f"P{player_id}",
-                                      values=("플레이어와 함께 이동", f"{moving_amount:,}명"),
-                                      tags=(f"player{player_id}",))
+            items[moving_id] = (f"P{player_id}", ("플레이어와 함께 이동", f"{moving_amount:,}명"))
             if player_id == self.game.current_player and self.deploy_to_march:
-                self.garrison_tree.selection_set(moving_id)
+                select_item(moving_id)
             for row_index, row in enumerate(self.game.board):
                 for column_index, tile in enumerate(row):
                     if tile["owner"] != player_id:
                         continue
                     territory = f"{row_index + 1}행 {column_index + 1}열 · {kind_names[tile['kind']]}"
                     item_id = f"territory-{player_id}-{row_index}-{column_index}"
-                    self.garrison_tree.insert("", "end", iid=item_id, text=f"P{player_id}",
-                                              values=(territory, f"{tile['garrison']:,}명"),
-                                              tags=(f"player{player_id}",))
+                    if self.transfer_mode and self.selected_source_tile == (row_index, column_index):
+                        territory = f"출발 · {territory}"
+                    items[item_id] = (f"P{player_id}", (territory, f"{tile['garrison']:,}명"))
                     if player_id == self.game.current_player and self.selected_tile == (row_index, column_index):
-                        self.garrison_tree.selection_set(item_id)
+                        select_item(item_id)
+        wanted_ids = set(items)
+        for item_id in self.garrison_tree.get_children():
+            if item_id not in wanted_ids:
+                self.garrison_tree.delete(item_id)
+        for item_id, (owner_label, values) in items.items():
+            if self.garrison_tree.exists(item_id):
+                self.garrison_tree.item(item_id, text=owner_label, values=values,
+                                        tags=(f"player{item_id.split('-')[1]}",))
+            else:
+                self.garrison_tree.insert("", "end", iid=item_id, text=owner_label, values=values,
+                                          tags=(f"player{item_id.split('-')[1]}",))
 
     def render(self):
         """보드 이미지 위에 영토, 특수 칸, 장수를 그린다."""

@@ -582,13 +582,13 @@ class GameWindow:
             canvas.create_text(x, y, text="✦", fill="#b48b45", font=("맑은 고딕", 16, "bold"))
 
         canvas.create_text(center_x + 3, center_y - 210, text="운 론 천 하", fill="#c6a35f",
-                           font=("맑은 고딕", 54, "bold"))
+                           font=("궁서체", 54, "bold"))
         canvas.create_text(center_x, center_y - 216, text="운 론 천 하", fill="#26364b",
-                           font=("맑은 고딕", 54, "bold"))
+                           font=("궁서체", 54, "bold"))
         canvas.create_line(center_x - 240, center_y - 160, center_x + 240, center_y - 160,
                            fill="#b48b45", width=2)
         canvas.create_text(center_x, center_y - 130, text="영토를 넓히고, 천하를 차지하라",
-                           fill="#75664c", font=("맑은 고딕", 17))
+                           fill="#75664c", font=("궁서체", 17))
 
         self.start_player_images = (
             tk.PhotoImage(file=str(Path(__file__).with_name("start_player1.png"))),
@@ -603,7 +603,7 @@ class GameWindow:
         canvas.create_image(player1_x, center_y + 48, image=self.start_player_images[0])
         canvas.create_image(player2_x, center_y + 48, image=self.start_player_images[1])
 
-        play_button = tk.Button(self.start_frame, text="PLAY", command=self.start_game,
+        play_button = tk.Button(self.start_frame, text="시작", command=self.start_game,
                                 font=("맑은 고딕", 20, "bold"), bg="#d9ae55",
                                 fg="#172233", activebackground="#f0c96f",
                                 activeforeground="#172233", relief="flat", cursor="hand2")

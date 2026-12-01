@@ -281,6 +281,9 @@ class GameWindow:
         self.root.title("운론천하")
         self.root.configure(bg="#172233")
         self.root.resizable(False, False)
+        self.root.geometry("1320x650")
+        self.game_frame = tk.Frame(self.root, bg="#172233")
+        self.game_frame.place_forget()
         self.direction = tk.StringVar(value="동")
         self.march = tk.IntVar(value=0)
         self.deploy_amount = tk.IntVar(value=100)
@@ -302,9 +305,9 @@ class GameWindow:
             1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(4, 4),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(4, 4),
         }
-        self.canvas = tk.Canvas(root, width=525, height=525, highlightthickness=0)
+        self.canvas = tk.Canvas(self.game_frame, width=525, height=525, highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
-        panel = tk.Frame(root, bg="#202e43", padx=18, pady=16)
+        panel = tk.Frame(self.game_frame, bg="#202e43", padx=18, pady=16)
         panel.grid(row=0, column=1, sticky="n", padx=(0, 18), pady=18)
         self.turn_label = tk.Label(panel, text="", font=("맑은 고딕", 16, "bold"), bg="#202e43", fg="#f5d58a")
         self.turn_label.pack(anchor="w")
@@ -349,7 +352,7 @@ class GameWindow:
         self.new_game_button = tk.Button(panel, text="새 게임", command=self.new_game, font=("맑은 고딕", 10, "bold"),
                                             bg="#344963", fg="white", relief="flat", pady=6)
         self.new_game_button.pack(fill="x", pady=(15, 0))
-        garrison_panel = tk.Frame(root, bg="#202e43", padx=14, pady=16)
+        garrison_panel = tk.Frame(self.game_frame, bg="#202e43", padx=14, pady=16)
         garrison_panel.grid(row=0, column=2, sticky="n", padx=(0, 18), pady=18)
         tk.Label(garrison_panel, text="영토별 주둔 병력", font=("맑은 고딕", 14, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w")
@@ -373,6 +376,45 @@ class GameWindow:
         self.garrison_tree.tag_configure("player2", foreground="#b74e43")
         self.garrison_tree.bind("<<TreeviewSelect>>", self.on_garrison_select)
         self.deploy_amount.trace_add("write", self.on_deploy_amount_change)
+        self.render()
+        self.build_start_screen()
+
+    def build_start_screen(self):
+        """게임 제목과 시작 버튼이 있는 첫 화면을 구성한다."""
+        self.start_frame = tk.Frame(self.root, bg="#111b2c")
+        self.start_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.start_canvas = tk.Canvas(self.start_frame, width=1320, height=650,
+                                      bg="#111b2c", highlightthickness=0)
+        self.start_canvas.pack(fill="both", expand=True)
+        canvas = self.start_canvas
+
+        for x in range(0, 1320, 66):
+            canvas.create_line(x, 0, x, 650, fill="#1a2940", width=1)
+        for y in range(0, 650, 66):
+            canvas.create_line(0, y, 1320, y, fill="#1a2940", width=1)
+        canvas.create_rectangle(80, 95, 1240, 555, outline="#344763", width=2)
+        canvas.create_rectangle(92, 107, 1228, 543, outline="#263951", width=1)
+        for x, y in ((175, 175), (1145, 165), (220, 495), (1090, 480), (660, 255)):
+            canvas.create_text(x, y, text="✦", fill="#d9ae55", font=("맑은 고딕", 16, "bold"))
+        canvas.create_text(660, 165, text="운 론 천 하", fill="#070d17",
+                           font=("맑은 고딕", 54, "bold"))
+        canvas.create_text(656, 159, text="운 론 천 하", fill="#f5d58a",
+                           font=("맑은 고딕", 54, "bold"))
+        canvas.create_line(420, 215, 900, 215, fill="#b48b45", width=2)
+        canvas.create_text(660, 245, text="영토를 넓히고, 천하를 차지하라",
+                           fill="#c0cddd", font=("맑은 고딕", 17))
+        play_button = tk.Button(self.start_frame, text="PLAY", command=self.start_game,
+                                font=("맑은 고딕", 20, "bold"), bg="#d9ae55",
+                                fg="#172233", activebackground="#f0c96f",
+                                activeforeground="#172233", relief="flat", cursor="hand2")
+        canvas.create_window(660, 385, window=play_button, width=250, height=66)
+        canvas.create_text(660, 465, text="2인용 턴제 전략 보드게임",
+                           fill="#8292a9", font=("맑은 고딕", 11))
+
+    def start_game(self):
+        """시작 화면을 닫고 보드 화면을 보여준다."""
+        self.start_frame.place_forget()
+        self.game_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
         self.render()
 
     def on_move(self):

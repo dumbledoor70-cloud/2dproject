@@ -79,6 +79,36 @@ class UnRonCheonHa:
                                "motion": "territory"}
         return f"({position[0] + 1}, {position[1] + 1}) 영토에 병력 {amount}명을 배치했습니다."
 
+    def transfer_garrison(self, source, destination, amount):
+        """자신의 한 영토에 주둔한 병력을 다른 영토로 이동한다."""
+        if self.winner is not None:
+            return "게임이 이미 끝났습니다."
+        self.last_deployment = None
+        player_id = self.current_player
+        valid_positions = lambda position: (
+            isinstance(position, tuple) and len(position) == 2
+            and all(isinstance(value, int) for value in position)
+            and 0 <= position[0] < BOARD_SIZE and 0 <= position[1] < BOARD_SIZE
+        )
+        if not valid_positions(source) or not valid_positions(destination):
+            return "병력을 옮길 출발지와 도착 영토를 선택하세요."
+        if source == destination:
+            return "병력 출발지와 도착지는 서로 다른 영토여야 합니다."
+        source_tile = self.board[source[0]][source[1]]
+        destination_tile = self.board[destination[0]][destination[1]]
+        if source_tile["owner"] != player_id or destination_tile["owner"] != player_id:
+            return "병력은 자신의 영토 사이에서만 옮길 수 있습니다."
+        if not isinstance(amount, int) or amount < 100 or amount % 100 or amount > source_tile["garrison"]:
+            return "이동 병력은 출발지에 배치된 병력 안에서 100명 단위로 정하세요."
+        source_tile["garrison"] -= amount
+        destination_tile["garrison"] += amount
+        steps = max(1, abs(destination[0] - source[0]) + abs(destination[1] - source[1]))
+        self.last_deployment = {"player_id": player_id, "origin": source,
+                                "destination": destination, "steps": steps,
+                                "motion": "transfer", "amount": amount}
+        return (f"({source[0] + 1}, {source[1] + 1}) 영토에서 "
+                f"({destination[0] + 1}, {destination[1] + 1}) 영토로 병력 {amount}명을 옮겼습니다.")
+
     def display(self):
         """현재 보드와 두 플레이어의 주요 수치를 출력한다."""
         symbols = {"land": "·", "base": "城", "fort": "★"}

@@ -307,6 +307,7 @@ class GameWindow:
         self.animation_running = False
         self.animations_enabled = True
         self.animation_setting_var = tk.BooleanVar(value=True)
+        self.animated_player_movement = None
         self.animation_after_id = None
         self.hidden_garrison = None
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
@@ -585,6 +586,46 @@ class GameWindow:
                 self.animation_after_id = self.root.after(frame_delay, advance_frame)
                 return
             self.canvas.delete(soldier_id)
+            self.animation_after_id = None
+            on_complete()
+
+        advance_frame()
+
+    def animate_player(self, movement, on_complete):
+        """플레이어 스프라이트를 이전 칸에서 도착 칸까지 이동시킨다."""
+        if not self.animations_enabled:
+            on_complete()
+            return
+        cell, margin = 72.15, 10.5
+        origin_row, origin_column = movement["origin"]
+        target_row, target_column = movement["destination"]
+        start_x = margin + origin_column * cell + cell / 2
+        start_y = margin + origin_row * cell + cell / 2 + 2
+        end_x = margin + target_column * cell + cell / 2
+        end_y = margin + target_row * cell + cell / 2 + 2
+        player_id = self.canvas.create_image(
+            start_x, start_y, image=self.player_sprites[movement["player_id"]],
+            anchor="center", tags=("moving_player",))
+        self.canvas.tag_raise(player_id)
+        self.canvas.update_idletasks()
+        frame_count = max(18, movement["steps"] * 10)
+        frame_delay = 40
+        frame = 0
+
+        def advance_frame():
+            nonlocal frame
+            if not self.root.winfo_exists():
+                return
+            progress = min(frame / frame_count, 1.0)
+            eased = progress * progress * (3 - 2 * progress)
+            x = start_x + (end_x - start_x) * eased
+            y = start_y + (end_y - start_y) * eased
+            self.canvas.coords(player_id, x, y)
+            if frame < frame_count:
+                frame += 1
+                self.animation_after_id = self.root.after(frame_delay, advance_frame)
+                return
+            self.canvas.delete(player_id)
             self.animation_after_id = None
             on_complete()
 
@@ -924,6 +965,10 @@ class GameWindow:
 
                 for pid, player in game.players.items():
                     if player["position"] == (r, c):
+                        movement = self.animated_player_movement
+                        if (movement and movement["player_id"] == pid
+                                and movement["destination"] == (r, c)):
+                            continue
                         self.canvas.create_image(x + cell/2, y + cell/2 + 2,
                                                  image=self.player_sprites[pid], anchor="center")
         for r, row in enumerate(game.board):

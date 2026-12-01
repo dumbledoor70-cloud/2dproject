@@ -21,7 +21,7 @@ class UnRonCheonHa:
         self.winner = None
         self.last_message = "이동 방향을 정하기 전에 병력을 자신의 영토에 배치할 수 있습니다."
         self.players = {
-            1: {"position": (0, 0), "troops": 800, "skip": False, "forts": 0},
+            1: {"position": (0, 0), "troops": 700, "skip": False, "forts": 0},
             2: {"position": (6, 6), "troops": 800, "skip": False, "forts": 0},
         }
         self.board = [[{"kind": "land", "owner": 0, "effect": None, "garrison": 0}

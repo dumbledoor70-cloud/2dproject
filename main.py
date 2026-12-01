@@ -362,12 +362,12 @@ class GameWindow:
         self.dice_frames = self.load_dice_frames()
         self.board_image = tk.PhotoImage(file=str(Path(__file__).with_name("board.png"))).subsample(4, 4)
         self.player_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(10, 10),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(10, 10),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(12, 12),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(12, 12),
         }
         self.soldier_sprites = {
-            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(7, 7),
-            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(7, 7),
+            1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(10, 10),
+            2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(10, 10),
         }
         self.board_tile_sprites = self.load_board_tile_sprites()
         (self.player_walk_sprites, self.soldier_walk_sprites) = self.load_walk_cycle_frames()
@@ -817,14 +817,14 @@ class GameWindow:
         cell, margin = 72.15, 10.5
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]
-        start_x = margin + origin_column * cell + cell / 2
-        start_y = self.board_top + margin + origin_row * cell + cell / 2
-        if movement.get("motion") in ("player", "transfer_player"):
-            end_x = margin + target_column * cell + cell - 20
-            end_y = self.board_top + margin + target_row * cell + cell - 20
+        if movement.get("motion") == "player":
+            start_x = margin + origin_column * cell + 18
+            start_y = self.board_top + margin + origin_row * cell + 52
         else:
-            end_x = margin + target_column * cell + cell - 30
-            end_y = self.board_top + margin + target_row * cell + cell - 34
+            start_x = margin + origin_column * cell + 54
+            start_y = self.board_top + margin + origin_row * cell + 54
+        end_x = margin + target_column * cell + 54
+        end_y = self.board_top + margin + target_row * cell + 54
         if movement["origin"] == movement["destination"]:
             start_x -= cell * 0.25
             start_y += cell * 0.2
@@ -873,10 +873,10 @@ class GameWindow:
         cell, margin = 72.15, 10.5
         origin_row, origin_column = movement["origin"]
         target_row, target_column = movement["destination"]
-        start_x = margin + origin_column * cell + cell / 2
-        start_y = self.board_top + margin + origin_row * cell + cell / 2 + 2
-        end_x = margin + target_column * cell + cell / 2
-        end_y = self.board_top + margin + target_row * cell + cell / 2 + 2
+        start_x = margin + origin_column * cell + 18
+        start_y = self.board_top + margin + origin_row * cell + 52
+        end_x = margin + target_column * cell + 18
+        end_y = self.board_top + margin + target_row * cell + 52
         walk_frames = self.player_walk_sprites[movement["player_id"]]
         player_id = self.canvas.create_image(
             start_x, start_y, image=walk_frames[0],
@@ -1350,14 +1350,14 @@ class GameWindow:
                         if (movement and movement["player_id"] == pid
                                 and movement["destination"] == (r, c)):
                             continue
-                        self.canvas.create_image(x + cell/2, y + cell/2 + 2,
+                        self.canvas.create_image(x + 18, y + 52,
                                                  image=self.player_sprites[pid], anchor="center",
                                                  tags=("player",))
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
                 if tile["garrison"] > 0 and (self.hidden_garrison is None or (r, c) not in self.hidden_garrison):
                     x, y = margin + c * cell, self.board_top + margin + r * cell
-                    self.canvas.create_image(x + cell - 30, y + cell - 34,
+                    self.canvas.create_image(x + 54, y + 54,
                                              image=self.soldier_sprites[tile["owner"]], anchor="center",
                                              tags=("garrison",))
         self.canvas.tag_raise("garrison")

@@ -674,23 +674,25 @@ class GameWindow:
 
         advance_frame()
 
-    def draw_dice_face(self, face, bounce=0):
+    def draw_dice_face(self, face, bounce=0, squash=1.0):
         """보드 위에 주사위 한 면과 튀어 오르는 그림자를 그린다."""
         self.canvas.delete("rolling_dice")
         center_x, base_y, size = 262.5, self.board_top / 2, 72
         center_y = base_y - bounce
-        shadow_width = 24 + bounce * 0.7
+        half_width = size * squash / 2
+        shadow_width = max(7, 30 - abs(bounce) * 0.25)
         self.canvas.create_oval(center_x - shadow_width, base_y + 30,
                                 center_x + shadow_width, base_y + 38,
                                 fill="#101827", outline="", tags=("rolling_dice",))
-        self.canvas.create_rectangle(center_x - size / 2 + 3, center_y - size / 2 + 5,
-                                     center_x + size / 2 + 3, center_y + size / 2 + 5,
+        self.canvas.create_rectangle(center_x - half_width + 3, center_y - size / 2 + 5,
+                                     center_x + half_width + 3, center_y + size / 2 + 5,
                                      fill="#8b693d", outline="", tags=("rolling_dice",))
-        self.canvas.create_rectangle(center_x - size / 2, center_y - size / 2,
-                                     center_x + size / 2, center_y + size / 2,
+        self.canvas.create_rectangle(center_x - half_width, center_y - size / 2,
+                                     center_x + half_width, center_y + size / 2,
                                      fill="#f4e8c8", outline="#8f6a37", width=3,
                                      tags=("rolling_dice",))
-        self.canvas.create_line(center_x - 25, center_y - 30, center_x + 25, center_y - 30,
+        self.canvas.create_line(center_x - 25 * squash, center_y - 30,
+                                center_x + 25 * squash, center_y - 30,
                                 fill="#fff8e9", width=2, tags=("rolling_dice",))
         pip_positions = {
             1: ((0, 0),),
@@ -702,16 +704,19 @@ class GameWindow:
         }
         for offset_x, offset_y in pip_positions[face]:
             radius = 5
-            self.canvas.create_oval(center_x + offset_x - radius, center_y + offset_y - radius,
-                                    center_x + offset_x + radius, center_y + offset_y + radius,
+            pip_x = center_x + offset_x * squash
+            self.canvas.create_oval(pip_x - radius, center_y + offset_y - radius,
+                                    pip_x + radius, center_y + offset_y + radius,
                                     fill="#9d3e32", outline="#782c25", width=1,
                                     tags=("rolling_dice",))
         self.canvas.tag_raise("rolling_dice")
 
     def animate_dice_roll(self, on_complete):
-        """주사위 면을 빠르게 바꾸며 던지는 동작을 연출한다."""
-        frame_count = 18
-        frame_delay = 65
+        """주사위를 위에서 떨어뜨려 튀긴 뒤 멈춘다."""
+        frame_count = 24
+        frame_delay = 55
+        base_y = self.board_top / 2
+        start_y = -54
         frame = 0
 
         def advance_frame():
@@ -719,8 +724,20 @@ class GameWindow:
             if not self.root.winfo_exists():
                 return
             face = self.dice_animation_rng.randint(1, 6)
-            bounce = abs(math.sin(frame / frame_count * math.pi * 4)) * 14
-            self.draw_dice_face(face, bounce)
+            if frame < 10:
+                progress = (frame + 1) / 10
+                current_y = start_y + (base_y - start_y) * progress * progress
+            elif frame < 16:
+                progress = (frame - 10 + 1) / 6
+                current_y = base_y - math.sin(progress * math.pi) * 23
+            elif frame < 21:
+                progress = (frame - 16 + 1) / 5
+                current_y = base_y - math.sin(progress * math.pi) * 9
+            else:
+                current_y = base_y
+            bounce = base_y - current_y
+            squash = 0.45 + 0.55 * abs(math.cos(frame * math.pi / 3))
+            self.draw_dice_face(face, bounce, squash)
             if frame < frame_count:
                 frame += 1
                 self.animation_after_id = self.root.after(frame_delay, advance_frame)

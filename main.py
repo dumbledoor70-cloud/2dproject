@@ -260,7 +260,6 @@ class GameWindow:
         }
         self.canvas = tk.Canvas(root, width=525, height=525, highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
-        self.canvas.bind("<Button-1>", self.on_board_click)
         panel = tk.Frame(root, bg="#202e43", padx=18, pady=16)
         panel.grid(row=0, column=1, sticky="n", padx=(0, 18), pady=18)
         self.turn_label = tk.Label(panel, text="", font=("맑은 고딕", 16, "bold"), bg="#202e43", fg="#f5d58a")
@@ -325,6 +324,7 @@ class GameWindow:
         garrison_scroll.pack(side="right", fill="y")
         self.garrison_tree.tag_configure("player1", foreground="#147d73")
         self.garrison_tree.tag_configure("player2", foreground="#b74e43")
+        self.garrison_tree.bind("<<TreeviewSelect>>", self.on_garrison_select)
         self.render()
 
     def on_move(self):
@@ -439,6 +439,22 @@ class GameWindow:
         self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 자신의 영토")
         self.render()
 
+    def on_garrison_select(self, _event=None):
+        """우측 영토 목록에서 병력을 배치할 자기 영토를 선택한다."""
+        selection = self.garrison_tree.selection()
+        if not selection:
+            return
+        parts = selection[0].split("-")
+        if len(parts) != 4 or parts[0] != "territory":
+            return
+        player_id, row, column = map(int, parts[1:])
+        if player_id != self.game.current_player:
+            self.selected_tile = None
+            self.deploy_hint.config(text="현재 차례 진영의 영토를 선택하세요.")
+            return
+        self.selected_tile = (row, column)
+        self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 병력을 배치할 수 있습니다.")
+
     def on_deploy(self):
         """선택한 영토로 현재 병력 일부를 옮긴다."""
         if self.deployment_locked or self.animation_running:
@@ -497,9 +513,12 @@ class GameWindow:
                     if tile["owner"] != player_id:
                         continue
                     territory = f"{row_index + 1}행 {column_index + 1}열 · {kind_names[tile['kind']]}"
-                    self.garrison_tree.insert("", "end", text=f"P{player_id}",
+                    item_id = f"territory-{player_id}-{row_index}-{column_index}"
+                    self.garrison_tree.insert("", "end", iid=item_id, text=f"P{player_id}",
                                               values=(territory, f"{tile['garrison']:,}명"),
                                               tags=(f"player{player_id}",))
+                    if player_id == self.game.current_player and self.selected_tile == (row_index, column_index):
+                        self.garrison_tree.selection_set(item_id)
 
     def render(self):
         """보드 이미지 위에 영토, 특수 칸, 장수를 그린다."""

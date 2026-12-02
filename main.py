@@ -194,6 +194,38 @@ class UnRonCheonHa:
             self.last_board_events.append("보드 끝이라 이동할 수 없습니다!")
             return f"주사위 {dice} · 남은 칸보다 커서 이동하지 못했습니다."
 
+        return self._resolve_arrival(destination, march, dice, direction)
+
+    def move_to(self, destination, march):
+        """테스트 모드에서 지정한 보드 칸으로 이동한다."""
+        if self.winner is not None:
+            return "게임이 이미 끝났습니다."
+        self.last_deployment = None
+        self.last_dice_roll = None
+        self.last_player_movement = None
+        self.last_board_events = []
+        self.pending_ship = None
+        self.last_ship_trip = None
+        player_id = self.current_player
+        player = self.players[player_id]
+        if (not isinstance(destination, tuple) or len(destination) != 2
+                or not all(isinstance(value, int) for value in destination)
+                or not all(0 <= value < BOARD_SIZE for value in destination)):
+            return "보드판 안의 도착 칸을 선택하세요."
+        if destination == player["position"]:
+            return "현재 위치와 다른 칸을 선택하세요."
+        if not isinstance(march, int) or march < 0 or march % 100 or march > player["troops"]:
+            return "출정 병력은 보유 병력 안에서 0명부터 100명 단위로 정하세요."
+        if player["skip"]:
+            player["skip"] = False
+            return "안개 때문에 이번 차례는 이동할 수 없습니다."
+        return self._resolve_arrival(destination, march, None, None)
+
+    def _resolve_arrival(self, destination, march, dice, direction):
+        """일반 이동과 테스트 이동이 공유하는 도착 칸 판정을 처리한다."""
+        player_id = self.current_player
+        player = self.players[player_id]
+        r, c = player["position"]
         source = self.board[r][c]
         target = self.board[destination[0]][destination[1]]
         previous_owner = target["owner"]
@@ -205,7 +237,8 @@ class UnRonCheonHa:
                 defense += self.players[defender_id]["troops"]
             if force <= defense:
                 self.last_board_events.append("수비 병력에게 막혔습니다!")
-                return f"주사위 {dice} · 수비 병력 {defense}명에게 막혔습니다."
+                prefix = f"주사위 {dice}" if dice is not None else "테스트 이동"
+                return f"{prefix} · 수비 병력 {defense}명에게 막혔습니다."
             force -= defense
             target["garrison"] = 0
             self.players[defender_id]["troops"] = 0
@@ -220,7 +253,10 @@ class UnRonCheonHa:
         source["garrison"] += player["troops"] - march
         player["position"] = destination
         player["troops"] = force
-        result = f"주사위 {dice} · {direction}으로 이동했습니다."
+        if dice is None:
+            result = f"테스트 모드로 {destination[0] + 1}행 {destination[1] + 1}열에 이동했습니다."
+        else:
+            result = f"주사위 {dice} · {direction}으로 이동했습니다."
         effect = target["effect"]
         ship = self.ships.get(destination)
         if ship and ship["available"]:

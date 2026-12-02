@@ -1225,11 +1225,15 @@ class GameWindow:
         if game.winner is not None:
             self.move_button.config(state="disabled")
             winner = "무승부" if game.winner == 0 else f"{PLAYER_NAMES[game.winner]} 승리"
-            game.last_message += f"\n{winner}!"
+            announcement = f"{winner}!"
+            if announcement not in game.last_message:
+                game.last_message += f"\n{announcement}"
             self.status_label.config(text=game.last_message)
         self.update_garrison_list()
         board_events = game.last_board_events
         game.last_board_events = []
+        if game.winner in (1, 2):
+            board_events = [f"{PLAYER_NAMES[game.winner]} 승리!"]
         if board_events:
             self.show_board_popup(board_events)
 
@@ -1539,6 +1543,7 @@ class GameWindow:
         self.status_label.config(text=self.game.last_message)
         self.move_button.config(state="disabled")
         self.surrender_button.config(state="disabled")
+        self.show_board_popup([f"{PLAYER_NAMES[winner]} 승리!"])
 
     def update_garrison_list(self):
         """진영별 소유 영토와 영토마다 배치된 병력을 목록에 갱신한다."""

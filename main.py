@@ -426,11 +426,15 @@ class GameWindow:
             1: tk.PhotoImage(file=str(Path(__file__).with_name("player_token.png"))).subsample(12, 12),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("enemy_token.png"))).subsample(12, 12),
         }
+        self.ship_passenger_sprites = {
+            pid: sprite.subsample(2, 2) for pid, sprite in self.player_sprites.items()
+        }
         self.soldier_sprites = {
             1: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_red.png"))).subsample(10, 10),
             2: tk.PhotoImage(file=str(Path(__file__).with_name("soldier_blue.png"))).subsample(10, 10),
         }
         self.board_tile_sprites = self.load_board_tile_sprites()
+        self.ship_frames = self.load_ship_frames()
         (self.player_walk_sprites, self.soldier_walk_sprites) = self.load_walk_cycle_frames()
         self.canvas = tk.Canvas(self.game_frame, width=525, height=525 + self.board_top,
                                 highlightthickness=0)
@@ -586,6 +590,25 @@ class GameWindow:
             sprites[name] = frame.subsample(scale, scale)
         return sprites
 
+    def load_ship_frames(self):
+        """배 스프라이트 시트에서 네 방향의 항해 프레임을 읽는다."""
+        sheet = tk.PhotoImage(file=str(Path(__file__).with_name("배.png")))
+        if sheet.width() != 1024 or sheet.height() != 1024:
+            raise ValueError("배 스프라이트 시트는 4×4 프레임이어야 합니다.")
+        directions = {}
+        for row in range(4):
+            frames = []
+            for column in range(4):
+                frame = tk.PhotoImage(width=256, height=256)
+                self.root.tk.call(
+                    str(frame), "copy", str(sheet), "-from",
+                    column * 256, row * 256, (column + 1) * 256, (row + 1) * 256,
+                    "-to", 0, 0,
+                )
+                frames.append(frame.subsample(4, 4))
+            directions[row] = frames
+        return directions
+
     def load_walk_cycle_frames(self):
         """걷기 스프라이트 시트에서 플레이어와 병사 프레임을 나눈다."""
         self.walk_cycle_sheet = tk.PhotoImage(file=str(Path(__file__).with_name("walk_cycle.png")))
@@ -714,7 +737,7 @@ class GameWindow:
         dialog.configure(bg="#202e43")
         dialog.resizable(False, False)
         dialog.transient(self.root)
-        dialog.geometry("600x730")
+        dialog.geometry("600x790")
         tk.Label(dialog, text="게임 규칙", font=("맑은 고딕", 20, "bold"),
                  bg="#202e43", fg="#f5d58a").pack(anchor="w", padx=24, pady=(20, 10))
         rules = (
@@ -728,7 +751,10 @@ class GameWindow:
             "5. 적 본성을 차지하거나 거점 2곳을 확보하면 즉시 승리합니다. 본성과 거점은 차례마다 병력 100명을 보급합니다.\n\n"
             "6. 40턴까지 승부가 나지 않으면 영토가 더 많은 플레이어가 승리합니다. 영토 수가 같으면 남은 병력을 비교하며, "
             "병력도 같으면 무승부입니다.\n\n"
-            "7. 특수 칸 효과: 보급은 병력 100명을 더하고, 전염병은 100명을 줄이며, 안개는 다음 차례를 쉽니다."
+            "7. 특수 칸 효과: 보급은 병력 100명을 더하고, 전염병은 100명을 줄이며, 안개는 다음 차례를 쉽니다.\n\n"
+            "8. 대항해시대 칸: 보드는 배 2척이 놓일 칸으로 시작합니다. 배에 도착하면 출항하고, "
+            "보드판의 빈 영토나 자신의 영토를 선택해 항해합니다. 입항하면 배는 사라지며, 사용한 배 칸은 "
+            "다시 도착해도 항해할 수 없습니다."
         )
         tk.Message(dialog, text=rules, width=550, justify="left",
                    font=("맑은 고딕", 10), bg="#202e43", fg="white").pack(
@@ -1405,6 +1431,16 @@ class GameWindow:
                         x + 4, y + 4, image=effect_sprite,
                         anchor="nw", tags=("tile_decoration",))
 
+        for (ship_row, ship_column), ship in game.ships.items():
+            if ship["available"]:
+                ship_x = margin + ship_column * cell + cell / 2
+                ship_y = self.board_top + margin + ship_row * cell + cell / 2
+                self.canvas.create_image(ship_x, ship_y, image=self.ship_frames[1][0],
+                                         anchor="center", tags=("ship",))
+
+        for r, row in enumerate(game.board):
+            for c, tile in enumerate(row):
+                x, y = margin + c * cell, self.board_top + margin + r * cell
                 for pid, player in game.players.items():
                     if player["position"] == (r, c):
                         movement = self.animated_player_movement

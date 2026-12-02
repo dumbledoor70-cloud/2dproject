@@ -49,6 +49,9 @@ class UnRonCheonHa:
         }
         self.board = [[{"kind": "land", "owner": 0, "effect": None, "garrison": 0}
                        for _ in range(BOARD_SIZE)] for _ in range(BOARD_SIZE)]
+        self.ships = {}
+        self.pending_ship = None
+        self.last_ship_trip = None
         self.setup_board()
 
     def setup_board(self):
@@ -69,6 +72,7 @@ class UnRonCheonHa:
         special = available[:6]
         for i, (r, c) in enumerate(special):
             self.board[r][c]["effect"] = EFFECTS[i // 2]
+        self.ships = {position: {"available": True} for position in available[6:8]}
 
     def territory_count(self, player_id):
         """플레이어가 소유한 전체 영토 수와 거점 수를 반환한다."""
@@ -167,6 +171,8 @@ class UnRonCheonHa:
         self.last_dice_roll = None
         self.last_player_movement = None
         self.last_board_events = []
+        self.pending_ship = None
+        self.last_ship_trip = None
         player_id = self.current_player
         player = self.players[player_id]
         if direction not in ("북", "남", "동", "서"):
@@ -216,7 +222,11 @@ class UnRonCheonHa:
         player["troops"] = force
         result = f"주사위 {dice} · {direction}으로 이동했습니다."
         effect = target["effect"]
-        if previous_owner != player_id:
+        ship = self.ships.get(destination)
+        if ship and ship["available"]:
+            self.pending_ship = {"position": destination, "player_id": player_id}
+            self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 출항!")
+        elif previous_owner != player_id:
             if target["kind"] == "fort":
                 self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 거점 점령!")
             elif target["kind"] == "base":
@@ -254,6 +264,57 @@ class UnRonCheonHa:
             "motion": "player",
         }
         return result
+
+    def sail_to(self, destination):
+        """배가 있는 칸에서 선택한 자기 영토나 빈 영토로 항해한다."""
+        if self.pending_ship is None:
+            return None, "항해할 배가 없습니다."
+        if (not isinstance(destination, tuple) or len(destination) != 2
+                or not all(isinstance(value, int) for value in destination)
+                or not all(0 <= value < BOARD_SIZE for value in destination)):
+            return None, "보드판 안의 도착 칸을 선택하세요."
+
+        player_id = self.pending_ship["player_id"]
+        origin = self.pending_ship["position"]
+        if destination == origin or destination in self.ships:
+            return None, "배가 있는 칸과 출발 칸은 도착지로 선택할 수 없습니다."
+        if self.players[3 - player_id]["position"] == destination:
+            return None, "상대가 있는 칸에는 항해해 들어갈 수 없습니다."
+        target = self.board[destination[0]][destination[1]]
+        if target["owner"] not in (0, player_id):
+            return None, "적 영토에는 항해해 들어갈 수 없습니다."
+
+        player = self.players[player_id]
+        player["position"] = destination
+        claimed = target["owner"] == 0
+        if claimed:
+            target["owner"] = player_id
+        self.ships[origin]["available"] = False
+        self.last_ship_trip = {
+            "player_id": player_id,
+            "origin": origin,
+            "destination": destination,
+        }
+        self.pending_ship = None
+        self.last_board_events = [f"{PLAYER_NAMES[player_id]} 입항!"]
+        if claimed:
+            self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 영토 점령!")
+        effect = target["effect"]
+        if effect == "보급":
+            player["troops"] += 100
+            self.last_board_events.append("보급품 획득!")
+        elif effect == "전염병":
+            player["troops"] = max(0, player["troops"] - 100)
+            self.last_board_events.append("전염병 발발!")
+        elif effect == "안개":
+            player["skip"] = True
+            self.last_board_events.append("안개 발동!")
+        target["effect"] = None
+        _, forts = self.territory_count(player_id)
+        if forts >= 2:
+            self.winner = player_id
+        self.last_player_movement = None
+        return self.last_ship_trip, "항해를 마쳤습니다."
 
     def advance_turn(self):
         """차례를 넘기고 다음 플레이어의 본성·거점 수입을 지급한다."""

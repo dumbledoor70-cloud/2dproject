@@ -276,7 +276,9 @@ class UnRonCheonHa:
 
         player_id = self.pending_ship["player_id"]
         origin = self.pending_ship["position"]
-        if destination == origin or destination in self.ships:
+        active_ship_positions = {position for position, ship in self.ships.items()
+                                 if ship["available"]}
+        if destination == origin or destination in active_ship_positions:
             return None, "배가 있는 칸과 출발 칸은 도착지로 선택할 수 없습니다."
         if self.players[3 - player_id]["position"] == destination:
             return None, "상대가 있는 칸에는 항해해 들어갈 수 없습니다."
@@ -415,6 +417,8 @@ class GameWindow:
         self.animations_enabled = True
         self.animation_setting_var = tk.BooleanVar(value=True)
         self.animated_player_movement = None
+        self.ship_destination_mode = False
+        self.animated_ship_trip = None
         self.animation_after_id = None
         self.board_popup_message = None
         self.board_popup_after_id = None
@@ -439,6 +443,7 @@ class GameWindow:
         self.canvas = tk.Canvas(self.game_frame, width=525, height=525 + self.board_top,
                                 highlightthickness=0)
         self.canvas.grid(row=0, column=0, rowspan=10, padx=18, pady=18)
+        self.canvas.bind("<Button-1>", self.on_board_click)
         panel = tk.Frame(self.game_frame, bg="#202e43", padx=18, pady=16)
         panel.grid(row=0, column=1, sticky="n", padx=(0, 18), pady=18)
         self.turn_label = tk.Label(panel, text="", font=(GAMEPLAY_FONT, 16, "bold"), bg="#202e43", fg="#f5d58a")
@@ -891,9 +896,88 @@ class GameWindow:
         """플레이어가 도착한 뒤 출정 병사를 움직이고 차례를 마친다."""
         self.animated_player_movement = None
         self.render()
+        if self.game.pending_ship:
+            if movement["march"] > 0:
+                self.animate_soldier(movement, self.begin_ship_destination_selection)
+            else:
+                self.begin_ship_destination_selection()
+            return
         if movement["march"] > 0:
             self.animate_soldier(movement, self.complete_turn)
             return
+        self.complete_turn()
+
+    def begin_ship_destination_selection(self):
+        """출항 문구를 보여 주고 보드에서 항해 목적지를 고르게 한다."""
+        self.ship_destination_mode = True
+        self.render()
+        events = self.game.last_board_events
+        self.game.last_board_events = []
+        self.show_board_popup(events)
+        self.game.last_message = "빛나는 테두리의 빈 영토나 자신의 영토를 눌러 목적지를 정하세요."
+        self.status_label.config(text=self.game.last_message)
+
+    def animate_ship(self, trip, on_complete):
+        """배에 탄 플레이어를 스프라이트 시트 애니메이션으로 목적지까지 옮긴다."""
+        origin_row, origin_column = trip["origin"]
+        target_row, target_column = trip["destination"]
+        cell, margin = 72.15, 10.5
+        start_x = margin + origin_column * cell + cell / 2
+        start_y = self.board_top + margin + origin_row * cell + cell / 2
+        end_x = margin + target_column * cell + cell / 2
+        end_y = self.board_top + margin + target_row * cell + cell / 2
+        delta_column = target_column - origin_column
+        delta_row = target_row - origin_row
+        if abs(delta_column) >= abs(delta_row):
+            direction_row = 1 if delta_column >= 0 else 2
+        else:
+            direction_row = 0 if delta_row < 0 else 3
+        frames = self.ship_frames[direction_row]
+        boat_id = self.canvas.create_image(
+            start_x, start_y, image=frames[0], anchor="center", tags=("moving_ship",))
+        passenger_id = self.canvas.create_image(
+            start_x - 18, start_y + 16,
+            image=self.ship_passenger_sprites[trip["player_id"]],
+            anchor="center", tags=("ship_passenger",))
+        self.canvas.tag_raise(boat_id)
+        self.canvas.tag_raise(passenger_id)
+        frame_count, frame_delay = 48, 40
+        frame = 0
+
+        def advance_frame():
+            nonlocal frame
+            if not self.root.winfo_exists():
+                return
+            progress = frame / frame_count
+            eased = progress * progress * (3 - 2 * progress)
+            x = start_x + (end_x - start_x) * eased
+            y = start_y + (end_y - start_y) * eased
+            self.canvas.coords(boat_id, x, y)
+            self.canvas.itemconfigure(boat_id, image=frames[(frame // 6) % len(frames)])
+            if progress < 0.18:
+                board_progress = progress / 0.18
+                passenger_x = start_x - 18 + 18 * board_progress
+                passenger_y = start_y + 16 - 12 * board_progress
+            elif progress > 0.84:
+                board_progress = (progress - 0.84) / 0.16
+                passenger_x = end_x - 18 * board_progress
+                passenger_y = end_y + 4 + 12 * board_progress
+            else:
+                passenger_x, passenger_y = x, y + 4
+            self.canvas.coords(passenger_id, passenger_x, passenger_y)
+            if frame < frame_count:
+                frame += 1
+                self.animation_after_id = self.root.after(frame_delay, advance_frame)
+                return
+            self.canvas.delete(boat_id, passenger_id)
+            self.animation_after_id = None
+            self.animated_ship_trip = None
+            on_complete()
+
+        advance_frame()
+
+    def finish_ship_voyage(self):
+        """입항 애니메이션이 끝나면 차례를 마친다."""
         self.complete_turn()
 
     def animate_soldier(self, movement, on_complete):
@@ -1130,8 +1214,8 @@ class GameWindow:
             self.canvas.delete("board_popup")
 
     def on_board_click(self, event):
-        """방향을 고르기 전 병력 배치 대상 영토를 선택한다."""
-        if self.deployment_locked or self.animation_running:
+        """항해 중에는 보드 칸 클릭으로 도착 영토를 지정한다."""
+        if not self.ship_destination_mode:
             return
         margin, cell = 10.5, 72.15
         if event.x < margin or event.y < self.board_top + margin:
@@ -1140,24 +1224,17 @@ class GameWindow:
         row = int((event.y - self.board_top - margin) // cell)
         if not (0 <= row < BOARD_SIZE and 0 <= column < BOARD_SIZE):
             return
-        player_id = self.game.current_player
-        if self.game.board[row][column]["owner"] != player_id:
-            self.game.last_message = "병력은 자신의 영토에만 배치할 수 있습니다."
+        trip, message = self.game.sail_to((row, column))
+        if trip is None:
+            self.game.last_message = message
             self.render()
+            self.status_label.config(text=message)
             return
-        if self.transfer_mode:
-            position = (row, column)
-            if self.selected_source_tile is None:
-                self.select_transfer_source(position)
-                return
-            if position == self.selected_source_tile:
-                self.game.last_message = "출발지와 다른 영토를 도착지로 선택하세요."
-                self.render()
-                return
-            self.transfer_to_player = False
-        self.selected_tile = (row, column)
-        self.deploy_hint.config(text=f"선택: {row + 1}행 {column + 1}열 · 자신의 영토")
+        self.ship_destination_mode = False
+        self.animated_ship_trip = trip
+        self.game.last_message = message
         self.render()
+        self.animate_ship(trip, self.finish_ship_voyage)
 
     def toggle_transfer_mode(self):
         """영토 사이 병력 이동 모드를 켜거나 취소한다."""
@@ -1408,6 +1485,8 @@ class GameWindow:
         self.canvas.delete("all")
         self.canvas.create_image(0, self.board_top, image=self.board_image, anchor="nw")
         cell, margin = 72.15, 10.5
+        active_ship_positions = {position for position, ship in game.ships.items()
+                                 if ship["available"]}
         tile_sprite_keys = {"base": "base", "fort": "fort"}
         for r, row in enumerate(game.board):
             for c, tile in enumerate(row):
@@ -1415,6 +1494,16 @@ class GameWindow:
                 if self.selected_tile == (r, c):
                     self.canvas.create_rectangle(x + 2, y + 2, x + cell - 2, y + cell - 2,
                                                  outline="#f5d58a", width=3)
+                if self.ship_destination_mode and self.game.pending_ship:
+                    pending = self.game.pending_ship
+                    enemy_position = game.players[3 - pending["player_id"]]["position"]
+                    if ((r, c) != pending["position"] and (r, c) not in active_ship_positions
+                            and (r, c) != enemy_position
+                            and tile["owner"] in (0, pending["player_id"])):
+                        self.canvas.create_rectangle(
+                            x + 3, y + 3, x + cell - 3, y + cell - 3,
+                            fill="", outline="#ffe28a", width=2, dash=(4, 2),
+                            tags=("ship_destination",))
                 color = {0: "#65748a", 1: "#23a99b", 2: "#df725e"}[tile["owner"]]
                 if tile["owner"]:
                     self.canvas.create_rectangle(x + 4, y + 4, x + cell - 4, y + cell - 4,
@@ -1446,6 +1535,10 @@ class GameWindow:
                         movement = self.animated_player_movement
                         if (movement and movement["player_id"] == pid
                                 and movement["destination"] == (r, c)):
+                            continue
+                        ship_trip = self.animated_ship_trip
+                        if (ship_trip and ship_trip["player_id"] == pid
+                                and ship_trip["destination"] == (r, c)):
                             continue
                         self.canvas.create_image(x + 18, y + 52,
                                                  image=self.player_sprites[pid], anchor="center",

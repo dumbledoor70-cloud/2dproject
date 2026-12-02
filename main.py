@@ -450,6 +450,7 @@ class GameWindow:
         self.deploy_to_march = False
         self.deployment_locked = False
         self.animation_running = False
+        self.test_mode = False
         self.animations_enabled = True
         self.animation_setting_var = tk.BooleanVar(value=True)
         self.animated_player_movement = None
@@ -525,6 +526,10 @@ class GameWindow:
                                           fg="white", activebackground="#b85d58",
                                           relief="flat", pady=6)
         self.surrender_button.pack(fill="x", pady=(15, 0))
+        self.test_button = tk.Button(panel, text="테스트 모드 시작", command=self.toggle_test_mode,
+                                     font=(GAMEPLAY_FONT, 10, "bold"), bg="#496078",
+                                     fg="white", relief="flat", pady=6)
+        self.test_button.pack(fill="x", pady=(5, 0))
         garrison_panel = tk.Frame(self.game_frame, bg="#202e43", padx=14, pady=16)
         garrison_panel.grid(row=0, column=2, sticky="n", padx=(0, 18), pady=18)
         tk.Label(garrison_panel, text="영토별 주둔 병력", font=(GAMEPLAY_FONT, 14, "bold"),
@@ -872,6 +877,14 @@ class GameWindow:
             return
         game = self.game
         player = game.players[game.current_player]
+        if self.test_mode and not player["skip"]:
+            game.last_message = (
+                "병력 배치 완료를 누른 뒤 이동할 보드 칸을 클릭하세요."
+                if not self.deployment_locked else
+                "테스트 모드에서는 이동할 보드 칸을 클릭하세요."
+            )
+            self.render()
+            return
         if not player["skip"] and not self.deployment_locked:
             game.last_message = "먼저 병력을 배치하거나 배치 완료를 누른 뒤 방향을 선택하세요."
             self.render()
@@ -1250,9 +1263,7 @@ class GameWindow:
             self.canvas.delete("board_popup")
 
     def on_board_click(self, event):
-        """항해 중에는 보드 칸 클릭으로 도착 영토를 지정한다."""
-        if not self.ship_destination_mode:
-            return
+        """테스트 이동이나 항해 목적지를 보드 칸 클릭으로 지정한다."""
         margin, cell = 10.5, 72.15
         if event.x < margin or event.y < self.board_top + margin:
             return
@@ -1260,7 +1271,49 @@ class GameWindow:
         row = int((event.y - self.board_top - margin) // cell)
         if not (0 <= row < BOARD_SIZE and 0 <= column < BOARD_SIZE):
             return
-        trip, message = self.game.sail_to((row, column))
+        if self.ship_destination_mode:
+            self.select_ship_destination((row, column))
+            return
+        if not self.test_mode or self.animation_running or self.game.winner is not None:
+            return
+        player = self.game.players[self.game.current_player]
+        if player["skip"]:
+            player["skip"] = False
+            self.game.last_message = "안개 때문에 이번 차례는 쉽니다."
+            self.complete_turn()
+            return
+        if not self.deployment_locked:
+            self.game.last_message = "병력 배치 완료를 누른 뒤 이동할 칸을 클릭하세요."
+            self.render()
+            return
+        if (row, column) == player["position"]:
+            self.game.last_message = "현재 위치와 다른 칸을 선택하세요."
+            self.render()
+            return
+        try:
+            march = int(self.march.get())
+        except (ValueError, tk.TclError):
+            self.game.last_message = "출정 병력을 100명 단위로 입력하세요."
+            self.render()
+            return
+        if march < 0 or march % 100 or march > player["troops"]:
+            self.game.last_message = "출정 병력은 보유 병력 안에서 0명부터 100명 단위로 정하세요."
+            self.render()
+            return
+        self.animation_running = True
+        result = self.game.move_to((row, column), march)
+        self.game.last_message = result
+        movement = self.game.last_player_movement
+        self.animated_player_movement = movement
+        self.render()
+        if movement:
+            self.animate_player(movement, lambda: self.finish_player_movement(movement))
+        else:
+            self.complete_turn()
+
+    def select_ship_destination(self, position):
+        """선택된 배의 목적지를 검증한 뒤 항해 애니메이션을 시작한다."""
+        trip, message = self.game.sail_to(position)
         if trip is None:
             self.game.last_message = message
             self.render()
@@ -1271,6 +1324,17 @@ class GameWindow:
         self.game.last_message = message
         self.render()
         self.animate_ship(trip, self.finish_ship_voyage)
+
+    def toggle_test_mode(self):
+        """테스트 모드에서 보드 클릭 이동을 켜거나 끈다."""
+        if self.animation_running or self.game.winner is not None:
+            return
+        self.test_mode = not self.test_mode
+        if self.test_mode:
+            self.game.last_message = "테스트 모드: 병력 배치 완료 후 보드 칸을 클릭해 이동하세요."
+        else:
+            self.game.last_message = "테스트 모드를 종료했습니다."
+        self.render()
 
     def toggle_transfer_mode(self):
         """영토 사이 병력 이동 모드를 켜거나 취소한다."""
@@ -1451,7 +1515,9 @@ class GameWindow:
         if player["skip"] or self.animation_running:
             return
         self.deployment_locked = True
-        self.game.last_message = "병력 배치를 마쳤습니다. 이동 방향을 선택하세요."
+        self.game.last_message = ("병력 배치를 마쳤습니다. 이동할 보드 칸을 클릭하세요."
+                                 if self.test_mode else
+                                 "병력 배치를 마쳤습니다. 이동 방향을 선택하세요.")
         self.render()
 
     def surrender(self, player_id=None):
@@ -1615,14 +1681,27 @@ class GameWindow:
         self.transfer_button.config(state="normal" if game_active and not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         self.finish_deployment_button.config(state="normal" if game_active and not self.deployment_locked and not self.animation_running and not player["skip"] else "disabled")
         for button in self.direction_buttons:
-            button.config(state="normal" if game_active and self.deployment_locked and not self.animation_running else "disabled")
+            button.config(state="normal" if game_active and self.deployment_locked
+                          and not self.animation_running and not self.test_mode else "disabled")
+        self.finish_deployment_button.config(
+            text="배치 완료 · 테스트 이동" if self.test_mode else "배치 완료 · 방향 선택")
         self.move_button.config(
-            state="normal" if game.winner is None and (self.deployment_locked or player["skip"])
-            and not self.animation_running else "disabled")
+            text="테스트 모드 · 보드 칸 클릭" if self.test_mode else "주사위 굴리고 이동",
+            state="disabled" if self.test_mode else
+            ("normal" if game.winner is None and (self.deployment_locked or player["skip"])
+             and not self.animation_running else "disabled"))
+        self.test_button.config(
+            text="테스트 모드 종료" if self.test_mode else "테스트 모드 시작",
+            state="normal" if game.winner is None and not self.animation_running else "disabled",
+            bg="#247d77" if self.test_mode else "#496078")
         self.surrender_button.config(
             text=f"{PLAYER_NAMES[game.current_player]} 항복",
             state="normal" if game.winner is None and not self.animation_running else "disabled")
-        if self.transfer_mode and self.selected_source_tile is None:
+        if self.test_mode:
+            hint = ("테스트 모드: 이동할 보드 칸을 클릭하세요."
+                    if self.deployment_locked else
+                    "테스트 모드: 병력 배치 완료를 누른 뒤 이동할 칸을 클릭하세요.")
+        elif self.transfer_mode and self.selected_source_tile is None:
             hint = "병력을 옮길 출발 영토를 선택하세요."
         elif self.transfer_mode and self.transfer_to_player:
             hint = (f"{self.selected_source_tile[0] + 1}행 {self.selected_source_tile[1] + 1}열에서 "

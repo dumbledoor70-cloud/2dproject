@@ -291,6 +291,8 @@ class UnRonCheonHa:
         if forts >= 2:
             self.winner = player_id
             result += f" 거점 2곳을 확보해 {PLAYER_NAMES[player_id]} 승리!"
+        if self.winner == player_id:
+            self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 승리!")
         self.last_player_movement = {
             "player_id": player_id,
             "origin": (r, c),
@@ -351,6 +353,7 @@ class UnRonCheonHa:
         _, forts = self.territory_count(player_id)
         if forts >= 2:
             self.winner = player_id
+            self.last_board_events.append(f"{PLAYER_NAMES[player_id]} 승리!")
         self.last_player_movement = None
         return self.last_ship_trip, "항해를 마쳤습니다."
 
